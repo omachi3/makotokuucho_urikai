@@ -78,8 +78,10 @@ h3{font-size:17px;margin:26px 0 10px}
 .tabs button[data-t=docs]{flex-grow:1.4}
 .dgrp{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .dgrp h4{margin:0;padding:10px 14px;font-size:15px;background:var(--zone);display:flex;justify-content:space-between;gap:8px}
-.dr{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 14px;border:0;border-top:1px solid var(--line);background:none;text-align:left}
-.dr:hover{background:var(--zone)}.dr svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;color:var(--mute)}
+.sw{position:relative;overflow:hidden;border-top:1px solid var(--line)}
+.swa{position:absolute;top:0;right:0;bottom:0;width:96px;border:0;background:var(--co2);color:#fff;font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.swa svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.8}
+.dr{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 14px;border:0;background:var(--card);text-align:left;touch-action:pan-y;transition:transform .2s ease}.dr.drag{transition:none}
+.dr:hover{background:var(--zone)}.sw.go .swa{background:#0d6b3f}.dr svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;color:var(--mute)}
 .dr.has svg{color:var(--co2)}.dr .s{flex:1;font-weight:500}.dr .c{font-size:13px;white-space:nowrap;color:var(--mute)}.dr.has .c{color:var(--co2);font-weight:600}
 .tabs button{flex:1 1 0;height:60px;border:0;background:none;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
@@ -316,7 +318,7 @@ function drawView(k,c){const L=K[k],t=tot(c);
  const head=k==='ap'?['現場名',L.contract,'先月出来高','今月出来高','人工','相殺','支払合計','振込金額']:['現場名',L.contract,'先月出来高','今月出来高','人工','今月売上','相殺','振込金額','注文書'];
  const row=(l,i)=>{const net=n(l.amount)-n(l.offset),has=l.amount!=null||l.offset!=null;
   const cells=k==='ap'?[ctr(l),pct(l.prev,l),pct(l.cur,l),nk(l),yy(l.offset),yy(l.amount),has?cm(net):'']:[ctr(l),pct(l.prev,l),pct(l.cur,l),nk(l),yy(l.amount),yy(l.offset),has?cm(net):'',esc(l.order)];
-  return `<tr><td class="nm">${l.site?`<button class="sitebtn" data-doc="${i}" aria-label="${esc(l.site)}の注文書・請書を見る"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg><span>${esc(l.site)}</span></button>`:''}${l.memo?`<div class="note">${esc(l.memo)}</div>`:''}</td>${cells.map((x,j)=>`<td class="num${j===cells.length-(k==='ar'?2:1)?' em':''}">${x}</td>`).join('')}</tr>`};
+  return `<tr><td class="nm">${l.site?(k==='ar'?`<button class="sitebtn" data-doc="${i}" aria-label="${esc(l.site)}の注文書・請書を見る"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg><span>${esc(l.site)}</span></button>`:esc(l.site)):''}${l.memo?`<div class="note">${esc(l.memo)}</div>`:''}</td>${cells.map((x,j)=>`<td class="num${j===cells.length-(k==='ar'?2:1)?' em':''}">${x}</td>`).join('')}</tr>`};
  const sumOff=c.lines.reduce((a,l)=>a+n(l.offset),0);
  const foot=k==='ap'?['','','','',cm(sumOff),cm(t.sales),cm(t.sales-sumOff)]:['','','','',cm(t.sales),cm(sumOff),cm(t.sales-sumOff),''];
  const adjRow=n(c.adj)?`<tr><td class="nm">会社単位の相殺</td>${(k==='ap'?['','','','',cm(c.adj),'',cm(-c.adj)]:['','','','','',cm(c.adj),cm(-c.adj),'']).map(x=>`<td class="num">${x}</td>`).join('')}</tr>`:'';
@@ -360,7 +362,22 @@ async function attach(files){const t=S.upT;S.upT=null;files=[...(files||[])];if(
    if(t.k==='ar')l.order='済';
    saveCo(t.k,c,0);ok++;
   }catch(e){toast(e&&e.code==='unsupported_type'?e.message:e&&e.code==='quota_exceeded'?'保存容量の上限です':'添付に失敗しました。通信を確認してください');if(e&&e.code==='quota_exceeded')break}}
- S.upl=null;if(ok)toast(DOC+'を'+ok+'件添付しました');if(S.open&&S.open.mode==='doc')drawSheet()}
+ S.upl=null;if(ok)toast(DOC+'を'+ok+'件添付しました');if(S.open&&S.open.mode==='doc')drawSheet();else if(S.tab==='docs'&&!S.open)render()}
+/* 注文書・請書の一覧：現場の行を左にスライドして添付 */
+const SWW=96;let sw=null,swOpen=null,swAt=0;
+function swSet(el,x,drag){el.classList.toggle('drag',!!drag);el.style.transform=x?'translateX('+x+'px)':''}
+function swClose(){if(swOpen){swSet(swOpen,0);swOpen=null}}
+function swUp(k,id,li){if(!canUp()||S.upl){toast('保存先につながっていないため添付できません');return}const c=S[k].get(id),l=c&&c.lines[li];if(!l)return;
+ swClose();S.upT={k,id,li,site:l.site};const fi=$('#fileIn');fi.value='';fi.click()}
+document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest('.sw .dr');if(swOpen&&swOpen!==el&&!(e.target.closest&&e.target.closest('.swa')))swClose();
+ if(!el||!el.parentNode.querySelector('.swa')||e.button>0)return;sw={el,x0:e.clientX,y0:e.clientY,b:el===swOpen?-SWW:0,dx:0,on:false,id:e.pointerId}});
+document.addEventListener('pointermove',e=>{if(!sw||e.pointerId!==sw.id)return;const dx=e.clientX-sw.x0,dy=e.clientY-sw.y0;
+ if(!sw.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){sw=null;return}if(Math.abs(dx)<8)return;sw.on=true;try{sw.el.setPointerCapture(e.pointerId)}catch(_){}}
+ const w=sw.el.offsetWidth;sw.dx=Math.min(0,Math.max(-w*.85,sw.b+dx));swSet(sw.el,sw.dx,true);sw.el.parentNode.classList.toggle('go',sw.dx<-w*.5)});
+function swEnd(e){if(!sw||e.pointerId!==sw.id)return;const s0=sw;sw=null;if(!s0.on)return;swAt=Date.now();const el=s0.el,w=el.offsetWidth;el.parentNode.classList.remove('go');
+ if(e.type==='pointerup'&&s0.dx<-w*.5){swSet(el,0);swOpen=null;const a=el.parentNode.querySelector('.swa');swUp(a.dataset.swk,a.dataset.swc,+a.dataset.swl);return}
+ if(s0.dx<-SWW/2){swSet(el,-SWW);swOpen=el}else{swSet(el,0);if(swOpen===el)swOpen=null}}
+document.addEventListener('pointerup',swEnd);document.addEventListener('pointercancel',swEnd);
 async function unattach(f){const c=curCo(),l=c&&c.lines[S.open.li],d=l&&l.docs&&l.docs[f];if(!d)return;
  if(!await ask(`「${d.name||DOC}」を外しますか？`,'外す'))return;
  const {[f]:_,...rest}=l.docs;l.docs=rest;saveCo(S.open.k,c,0);drawSheet();dropAsset(d.id);toast('「'+(d.name||DOC)+'」を外しました')}
@@ -389,7 +406,7 @@ function closePv(){pv=null;$('#pv').hidden=true;$('#pvB').innerHTML=''}
 async function pageJpeg(pdf,p){const pg=await pdf.getPage(p),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2.5,1600/v1.width)});
  const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
  await pg.render({canvasContext:g,viewport:vp}).promise;return new Promise(r=>cv.toBlob(r,'image/jpeg',.85))}
-function cands(){const out=[];for(const k of ['ar','ap'])for(const c of cos(k))c.lines.forEach((l,i)=>{if(l.site)out.push({k,id:c.id,li:i,lab:`${k==='ar'?'売掛':'買掛'} ${c.name} / ${l.site}`,c,l})});return out}
+function cands(){const out=[];for(const c of cos('ar'))c.lines.forEach((l,i)=>{if(l.site)out.push({k:'ar',id:c.id,li:i,lab:`${c.name} / ${l.site}`,c,l})});return out}
 const candTxt=cs=>cs.map((x,n)=>`${n+1}. ${x.k==='ar'?'売掛（当社が受注。相手は得意先）':'買掛（当社が発注。相手は外注・仕入先）'} / 会社: ${x.c.name} / 現場: ${x.l.site}${x.l.contract?` / ${K[x.k].contract}: ${x.l.contract}${x.l.unit||''}`:''}`).join('\n');
 async function readDoc(blob,type,name,cs){let text='',imgs=[];
  if(/pdf/i.test(type)||/\.pdf$/i.test(name||'')){const pdf=await openPdf({data:new Uint8Array(await blob.arrayBuffer())});
@@ -474,23 +491,22 @@ function drawDoc(k,c,i){const L=K[k],l=c.lines[i];if(!l){S.open.mode='view';draw
  <div class="docs">${docBox(l)}</div>
  <p class="note">${canUp()?`注文書・請書をPDFか写真で添付できます。あとから何件でも追加できます（まとめて選ぶことも可・スマホならその場で撮影も可・1件32MBまで）。${k==='ar'?'添付すると「注文書」欄が「済」になります。':''}`:S.local?'保存先につながっていないため添付できません。':'添付はこの台帳を編集できる人だけができます。'}</p></div>`}
 /* 注文書・請書フォルダー：表示中の月の全現場を、得意先・外注先ごとに並べる */
-function docsView(){const q=S.q.trim(),dk=S.dk||'all',rows=[];
- for(const k of ['ar','ap'])for(const c of cos(k))c.lines.forEach((l,i)=>{if(l.site)rows.push({k,c,l,i,n:docList(l).length})});
+function docsView(){const q=S.q.trim(),dk='ar',rows=[],up=canUp();
+ for(const k of ['ar'])for(const c of cos(k))c.lines.forEach((l,i)=>{if(l.site)rows.push({k,c,l,i,n:docList(l).length})});
  const list=rows.filter(r=>(dk==='all'||r.k===dk)&&(S.flt==='all'||(S.flt==='has'?r.n:!r.n))&&(!q||(r.c.name+' '+r.l.site).includes(q)));
  const has=rows.filter(r=>r.n).length,files=rows.reduce((a,r)=>a+r.n,0);
  const chip=(a,v,lab,cur)=>`<button class="chip" ${a}="${v}" aria-pressed="${cur===v}">${lab}</button>`;
  const ico='<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>';
  const sec=k=>{const rs=list.filter(r=>r.k===k);if(!rs.length)return '';const g=new Map();rs.forEach(r=>{if(!g.has(r.c.id))g.set(r.c.id,[]);g.get(r.c.id).push(r)});
-  return `<h3>${k==='ar'?'売掛（得意先）':'買掛（外注・仕入先）'}</h3><div class="list">${[...g.values()].map(rs=>`<div class="dgrp"><h4><span>${esc(rs[0].c.name)}</span><span class="note">${rs.filter(r=>r.n).length} / ${rs.length} 現場</span></h4>
-  ${rs.map(r=>`<button class="dr${r.n?' has':''}" data-dk="${k}" data-cid="${esc(r.c.id)}" data-dli="${r.i}">${ico}<span class="s">${esc(r.l.site)}</span><span class="c">${r.n?r.n+'件':'未添付'}</span></button>`).join('')}</div>`).join('')}</div>`};
+  return `<div class="list">${[...g.values()].map(rs=>`<div class="dgrp"><h4><span>${esc(rs[0].c.name)}</span><span class="note">${rs.filter(r=>r.n).length} / ${rs.length} 現場</span></h4>
+  ${rs.map(r=>`<div class="sw">${up?`<button class="swa" data-swk="${k}" data-swc="${esc(r.c.id)}" data-swl="${r.i}" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M21 12.5l-8.5 8.5a6 6 0 01-8.5-8.5l9-9a4 4 0 015.7 5.7l-9 9a2 2 0 01-2.8-2.8l8.3-8.3"/></svg>添付</button>`:''}<button class="dr${r.n?' has':''}" data-dk="${k}" data-cid="${esc(r.c.id)}" data-dli="${r.i}">${ico}<span class="s">${esc(r.l.site)}</span><span class="c">${r.n?r.n+'件':'未添付'}</span></button></div>`).join('')}</div>`).join('')}</div>`};
  return `<h2>${ymLab(S.ym)} 注文書・請書</h2>
  <div class="tools"><input type="search" id="q" placeholder="会社名・現場名でさがす" value="${esc(S.q)}" aria-label="検索">
  ${chip('data-flt','all','すべて',S.flt)}${chip('data-flt','has','添付あり',S.flt)}${chip('data-flt','none','未添付',S.flt)}</div>
- <div class="tools">${chip('data-dk','all','売掛・買掛',dk)}${chip('data-dk','ar','売掛だけ',dk)}${chip('data-dk','ap','買掛だけ',dk)}</div>
  ${canUp()&&canRead()?`<div class="tools"><button class="btn" data-act="rqstart">PDF・写真を読み取って振り分ける</button>${S.rq.length?`<button class="btn ghost" data-act="rqopen">読み取り結果（${S.rq.filter(x=>x.st!=='done'&&x.st!=='skip').length}件）</button>`:''}</div>`:''}
  <div class="sum"><span>添付済み <b class="num">${has} / ${rows.length}</b> 現場</span><span>ファイル <b class="num">${files}</b> 件</span></div>
- ${sec('ar')}${sec('ap')}${list.length?'':'<p class="note">該当する現場はありません。</p>'}
- <p class="note">現場を押すと、その現場の注文書・請書を見たり添付したりできます。</p>`}
+ ${sec('ar')}${list.length?'':'<p class="note">該当する現場はありません。</p>'}
+ <p class="note">現場を押すと、その現場の注文書・請書を見たり添付したりできます。${up?'現場を左にスライドすると、すぐに添付できます。':''}</p>`}
 function curCo(){return S.open&&S[S.open.k].get(S.open.id)}
 function upTot(){const c=curCo();if(!c)return;const t=tot(c),L=K[S.open.k];
  $('#tot').innerHTML=`<div><span>${L.amt}</span><b class="num">${yen(t.sales)}</b></div><div><span>相殺</span><b class="num">${yen(t.off)}</b></div><div><span>${L.net}</span><b class="num">${yen(t.net)}</b></div>`;
@@ -551,7 +567,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  if(b.dataset.rd!=null&&S.open){readSaved(b.dataset.rd);return}
  if(b.dataset.rqok!=null){rqOk(+b.dataset.rqok);return}
  if(b.dataset.rqno!=null){rqNo(+b.dataset.rqno);return}
- if(b.dataset.dli!=null){openCo(b.dataset.dk,b.dataset.cid,'doc',+b.dataset.dli,'docs');return}
+ if(b.dataset.swk){swUp(b.dataset.swk,b.dataset.swc,+b.dataset.swl);return}
+ if(b.dataset.dli!=null){if(Date.now()-swAt<400)return;if(swOpen){swClose();return}openCo(b.dataset.dk,b.dataset.cid,'doc',+b.dataset.dli,'docs');return}
  if(b.dataset.dk&&b.classList.contains('chip')){S.dk=b.dataset.dk;render();return}
  if(b.dataset.up&&S.open&&canUp()&&!S.upl){const l=curCo().lines[S.open.li];S.upT={k:S.open.k,id:S.open.id,li:S.open.li,f:b.dataset.up,site:l.site};const fi=$('#fileIn');fi.value='';fi.click();return}
  if(b.dataset.rm&&S.open&&canUp()&&!S.upl){unattach(b.dataset.rm);return}
