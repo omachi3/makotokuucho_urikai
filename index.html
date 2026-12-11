@@ -75,7 +75,13 @@ h3{font-size:17px;margin:26px 0 10px}
 .btn{height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--co);color:#fff;font-weight:500}
 .btn.ghost{background:var(--zone);color:var(--co2)}.btn.danger{background:transparent;color:var(--warn);border:1px solid currentColor}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs button{flex:1;height:60px;border:0;background:none;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs button[data-t=docs]{flex-grow:1.4}
+.dgrp{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dgrp h4{margin:0;padding:10px 14px;font-size:15px;background:var(--zone);display:flex;justify-content:space-between;gap:8px}
+.dr{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 14px;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.dr:hover{background:var(--zone)}.dr svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;color:var(--mute)}
+.dr.has svg{color:var(--co2)}.dr .s{flex:1;font-weight:500}.dr .c{font-size:13px;white-space:nowrap;color:var(--mute)}.dr.has .c{color:var(--co2);font-weight:600}
+.tabs button{flex:1 1 0;height:60px;border:0;background:none;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
 .tabs button[aria-current=page]{color:var(--co2);font-weight:700}
 .sheet{position:fixed;inset:0;z-index:40;background:rgba(5,8,20,.45);display:flex;justify-content:flex-end}
@@ -151,6 +157,7 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
   <button data-t="ap"><svg viewBox="0 0 24 24"><path d="M12 21V3M7 16l5 5 5-5"/></svg>買掛</button>
   <button data-t="ann"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>年間</button>
   <button data-t="ord"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>受注</button>
+  <button data-t="docs"><svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H10l2 2h7.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>注文書・請書</button>
 </nav>
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
 <div class="dlg" id="dlg" hidden><div><p id="dlgT"></p><div class="bt"><button class="btn ghost" id="dlgN">やめる</button><button class="btn" id="dlgY">OK</button></div></div></div>
@@ -210,7 +217,7 @@ function render(){
  if(!S.local&&!(S.loaded.ar&&S.loaded.ap)&&!S.ar.size){v.innerHTML='<p class="note">データを読み込み中…</p>';return}
  if(!S.ar.size&&!S.ap.size&&!S.local){v.innerHTML=emptyView();return}
  v.innerHTML=(S.local?`<p class="banner err">保存先につながっていません。Excelの11月分を表示しています（入力しても保存されません）。</p>`:'')+
-  (S.tab==='sum'?sumView():S.tab==='ann'?annView():S.tab==='ord'?ordView():listView(S.tab));
+  (S.tab==='sum'?sumView():S.tab==='ann'?annView():S.tab==='ord'?ordView():S.tab==='docs'?docsView():listView(S.tab));
 }
 function emptyView(){return `<h2>はじめに</h2><div class="empty"><p>まだデータがありません。<br>Excel「2026年11月（真空調）_見やすく版」の内容を取り込みます。</p>
  <button class="btn" data-act="import">Excelの11月分を取り込む</button><p class="note">売掛表21社・買掛表28社・年間の表3つ・受注一覧</p></div>`}
@@ -260,7 +267,7 @@ function card(k,c){const L=K[k],t=tot(c),act=c.lines.filter(l=>n(l.amount)).leng
  <div class="tg"><button class="tog" data-tog="c1" aria-pressed="${!!c.c1}">${c.c1?'✓ '+L.c1+' '+L.c1on:L.c1+' まだ'}</button><button class="tog" data-tog="c2" aria-pressed="${!!c.c2}">${c.c2?'✓ '+L.c2+' '+L.c2on:L.c2+' まだ'}</button></div></article>`}
 
 /* ---------- company editor ---------- */
-function openCo(k,id,mode='view'){S.open={k,id,mode};$('#sheet').hidden=false;drawSheet();$('#panel').scrollTop=0;document.body.style.overflow='hidden'}
+function openCo(k,id,mode='view',li,from){S.open={k,id,mode,li,from};$('#sheet').hidden=false;drawSheet();$('#panel').scrollTop=0;document.body.style.overflow='hidden'}
 function closeSheet(){S.open=null;$('#sheet').hidden=true;document.body.style.overflow='';render()}
 function drawSheet(){const {k,id}=S.open,c=S[k].get(id);if(!c){closeSheet();return}const L=K[k];
  if(S.open.mode==='doc'){drawDoc(k,c,S.open.li);return}
@@ -351,12 +358,29 @@ async function unattach(f){const c=curCo(),l=c&&c.lines[S.open.li],d=l&&l.docs&&
  const {[f]:_,...rest}=l.docs;l.docs=rest;saveCo(S.open.k,c,0);drawSheet();dropAsset(d.id);toast('「'+(d.name||DOC)+'」を外しました')}
 function drawDoc(k,c,i){const L=K[k],l=c.lines[i];if(!l){S.open.mode='view';drawView(k,c);return}
  const ctr=pnum(l.contract),money=l.contract===''||l.contract==null?'未入力':ctr==null?esc(l.contract):cm(ctr)+(l.unit==='万'?'万円':'円'+(l.unit?' / '+esc(l.unit):''));
- $('#panel').innerHTML=`<div class="ph"><button data-act="view">‹ 表にもどる</button><span class="t">注文書・請書</span><span></span></div>
+ $('#panel').innerHTML=`<div class="ph">${S.open.from==='docs'?'<button data-act="close">‹ 注文書・請書の一覧</button>':'<button data-act="view">‹ 表にもどる</button>'}<span class="t">${S.open.from==='docs'?'':'注文書・請書'}</span><span></span></div>
  <div class="pb"><p class="note" style="margin:0">${ymLab(c.ym)} ${L.t} ・ ${esc(c.name)}</p><h2>${esc(l.site)}</h2>
  <dl class="kv"><dt>${k==='ar'?'得意先':'外注・仕入先'}</dt><dd>${esc(c.name)}</dd><dt>${L.contract}</dt><dd class="num">${money}</dd>
  ${k==='ar'?`<dt>注文書</dt><dd>${l.order==='済'?'受け取り済み（済）':l.order==='未'?'まだ（未）':'未入力'}</dd>`:''}</dl>
  <div class="docs">${docBox(l)}</div>
  <p class="note">${canUp()?`注文書・請書をPDFか写真で添付できます。あとから何件でも追加できます（まとめて選ぶことも可・スマホならその場で撮影も可・1件32MBまで）。${k==='ar'?'添付すると「注文書」欄が「済」になります。':''}`:S.local?'保存先につながっていないため添付できません。':'添付はこの台帳を編集できる人だけができます。'}</p></div>`}
+/* 注文書・請書フォルダー：表示中の月の全現場を、得意先・外注先ごとに並べる */
+function docsView(){const q=S.q.trim(),dk=S.dk||'all',rows=[];
+ for(const k of ['ar','ap'])for(const c of cos(k))c.lines.forEach((l,i)=>{if(l.site)rows.push({k,c,l,i,n:docList(l).length})});
+ const list=rows.filter(r=>(dk==='all'||r.k===dk)&&(S.flt==='all'||(S.flt==='has'?r.n:!r.n))&&(!q||(r.c.name+' '+r.l.site).includes(q)));
+ const has=rows.filter(r=>r.n).length,files=rows.reduce((a,r)=>a+r.n,0);
+ const chip=(a,v,lab,cur)=>`<button class="chip" ${a}="${v}" aria-pressed="${cur===v}">${lab}</button>`;
+ const ico='<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>';
+ const sec=k=>{const rs=list.filter(r=>r.k===k);if(!rs.length)return '';const g=new Map();rs.forEach(r=>{if(!g.has(r.c.id))g.set(r.c.id,[]);g.get(r.c.id).push(r)});
+  return `<h3>${k==='ar'?'売掛（得意先）':'買掛（外注・仕入先）'}</h3><div class="list">${[...g.values()].map(rs=>`<div class="dgrp"><h4><span>${esc(rs[0].c.name)}</span><span class="note">${rs.filter(r=>r.n).length} / ${rs.length} 現場</span></h4>
+  ${rs.map(r=>`<button class="dr${r.n?' has':''}" data-dk="${k}" data-cid="${esc(r.c.id)}" data-dli="${r.i}">${ico}<span class="s">${esc(r.l.site)}</span><span class="c">${r.n?r.n+'件':'未添付'}</span></button>`).join('')}</div>`).join('')}</div>`};
+ return `<h2>${ymLab(S.ym)} 注文書・請書</h2>
+ <div class="tools"><input type="search" id="q" placeholder="会社名・現場名でさがす" value="${esc(S.q)}" aria-label="検索">
+ ${chip('data-flt','all','すべて',S.flt)}${chip('data-flt','has','添付あり',S.flt)}${chip('data-flt','none','未添付',S.flt)}</div>
+ <div class="tools">${chip('data-dk','all','売掛・買掛',dk)}${chip('data-dk','ar','売掛だけ',dk)}${chip('data-dk','ap','買掛だけ',dk)}</div>
+ <div class="sum"><span>添付済み <b class="num">${has} / ${rows.length}</b> 現場</span><span>ファイル <b class="num">${files}</b> 件</span></div>
+ ${sec('ar')}${sec('ap')}${list.length?'':'<p class="note">該当する現場はありません。</p>'}
+ <p class="note">現場を押すと、その現場の注文書・請書を見たり添付したりできます。</p>`}
 function curCo(){return S.open&&S[S.open.k].get(S.open.id)}
 function upTot(){const c=curCo();if(!c)return;const t=tot(c),L=K[S.open.k];
  $('#tot').innerHTML=`<div><span>${L.amt}</span><b class="num">${yen(t.sales)}</b></div><div><span>相殺</span><b class="num">${yen(t.off)}</b></div><div><span>${L.net}</span><b class="num">${yen(t.net)}</b></div>`;
@@ -413,6 +437,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  if(b.dataset.tog){const k=S.open&&S.open.k!=='ord'?S.open.k:S.tab;const id=S.open&&S.open.k!=='ord'?S.open.id:b.closest('.co').dataset.id;const c=S[k].get(id);if(!c)return;
   c[b.dataset.tog]=!c[b.dataset.tog];saveCo(k,c,0);if(S.open){const y=$('#panel').scrollTop;drawSheet();$('#panel').scrollTop=y}else render();return}
  if(b.dataset.ord!=null){openOrd(+b.dataset.ord);return}
+ if(b.dataset.dli!=null){openCo(b.dataset.dk,b.dataset.cid,'doc',+b.dataset.dli,'docs');return}
+ if(b.dataset.dk&&b.classList.contains('chip')){S.dk=b.dataset.dk;render();return}
  if(b.dataset.up&&S.open&&canUp()&&!S.upl){const l=curCo().lines[S.open.li];S.upT={k:S.open.k,id:S.open.id,li:S.open.li,f:b.dataset.up,site:l.site};const fi=$('#fileIn');fi.value='';fi.click();return}
  if(b.dataset.rm&&S.open&&canUp()&&!S.upl){unattach(b.dataset.rm);return}
  if(b.dataset.doc!=null&&S.open){S.open.mode='doc';S.open.li=+b.dataset.doc;drawSheet();$('#panel').scrollTop=0;return}
@@ -446,8 +472,8 @@ $('#fileIn').addEventListener('change',e=>attach(e.target.files));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.open&&$('#dlg').hidden)closeSheet()});
 $('#mPrev').onclick=()=>{const ms=months(),i=ms.indexOf(S.ym);if(i>0){S.ym=ms[i-1];render()}};
 $('#mNext').onclick=()=>{const ms=months(),i=ms.indexOf(S.ym);if(i<ms.length-1){S.ym=ms[i+1];render()}};
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['sum','ar','ap','ann','ord'].includes(h)&&h!==S.tab){S.tab=h;render()}});
-{const h=location.hash.slice(1);if(['sum','ar','ap','ann','ord'].includes(h))S.tab=h}
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['sum','ar','ap','ann','ord','docs'].includes(h)&&h!==S.tab){S.tab=h;render()}});
+{const h=location.hash.slice(1);if(['sum','ar','ap','ann','ord','docs'].includes(h))S.tab=h}
 
 /* ---------- data ---------- */
 let seedP=null;const getSeed=()=>seedP||(seedP=fetch('seed.json').then(r=>{if(!r.ok)throw 0;return r.json()}));
