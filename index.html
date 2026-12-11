@@ -62,7 +62,7 @@ h3{font-size:17px;margin:26px 0 10px}
 .co{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
 .co:hover{border-color:var(--co2)}
 .co .h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.co .nm{font-weight:700;font-size:16px}.co .amt{font-size:18px;font-weight:600}
+.co .nm{font-weight:700;font-size:16px;color:var(--co2)}.co .nm::after{content:" ›";font-weight:500}.co .amt{font-size:18px;font-weight:600}
 .co .meta{font-size:13px;color:var(--mute);margin:2px 0 10px}
 .co .tg{display:flex;gap:8px}
 .tog{flex:1;height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-size:14px;font-weight:500}
@@ -109,6 +109,11 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 .ann input{height:40px;margin:0;width:7.5em;text-align:right;border-color:var(--co2)}
 .ann .nm input{text-align:left;width:10em}
 .addrow{display:flex;gap:8px;margin-top:12px}.addrow input{margin:0}
+.led td{padding:10px;text-align:right;white-space:nowrap}.led td.nm,.led th.nm{white-space:normal;min-width:8em;max-width:12em}
+.led tbody tr:nth-child(even) td{background:var(--zone)}.led tbody tr:nth-child(even) td.nm{background:var(--zone)}
+.led tfoot td{font-weight:700}.led .em{color:var(--co2);font-weight:600}
+.vh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:6px}.vh h2{margin:0}
+.mos{display:flex;gap:8px;flex-wrap:wrap}.mos button{height:40px}
 .od{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
 .empty{background:var(--zone);border-radius:12px;padding:22px;text-align:center}
 .dlg{position:fixed;inset:0;z-index:60;background:rgba(5,8,20,.5);display:grid;place-items:center;padding:16px}
@@ -244,12 +249,13 @@ function card(k,c){const L=K[k],t=tot(c),act=c.lines.filter(l=>n(l.amount)).leng
  <div class="tg"><button class="tog" data-tog="c1" aria-pressed="${!!c.c1}">${c.c1?'✓ '+L.c1+' '+L.c1on:L.c1+' まだ'}</button><button class="tog" data-tog="c2" aria-pressed="${!!c.c2}">${c.c2?'✓ '+L.c2+' '+L.c2on:L.c2+' まだ'}</button></div></article>`}
 
 /* ---------- company editor ---------- */
-function openCo(k,id){S.open={k,id};$('#sheet').hidden=false;drawSheet();document.body.style.overflow='hidden'}
+function openCo(k,id,mode='view'){S.open={k,id,mode};$('#sheet').hidden=false;drawSheet();$('#panel').scrollTop=0;document.body.style.overflow='hidden'}
 function closeSheet(){S.open=null;$('#sheet').hidden=true;document.body.style.overflow='';render()}
 function drawSheet(){const {k,id}=S.open,c=S[k].get(id);if(!c){closeSheet();return}const L=K[k];
+ if(S.open.mode!=='edit'){drawView(k,c);return}
  const opt=(arr,v)=>arr.map(u=>`<option value="${esc(u)}"${u===(v||'')?' selected':''}>${esc(u||'—')}</option>`).join('');
  const nin=(f,v,i,lab,ph='')=>`<label>${lab}<input data-f="${f}"${i!=null?` data-i="${i}"`:''} inputmode="decimal" value="${esc(v==null?'':cm(v))}" placeholder="${ph}"></label>`;
- $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 戻る</button><span class="t">${esc(c.name||'会社')}</span><button data-act="delco" aria-label="この会社を削除">削除</button></div>
+ $('#panel').innerHTML=`<div class="ph"><button data-act="view">‹ 表にもどる</button><span class="t">${esc(c.name||'会社')}</span><button data-act="delco" aria-label="この会社を削除">削除</button></div>
  <div class="pb"><div class="f">
   <label class="w">${k==='ar'?'得意先':'外注・仕入先'}<input data-f="name" value="${esc(c.name)}"></label>
   <label>締め・支払条件<input data-f="terms" value="${esc(c.terms)}" placeholder="例：20日締翌20日"></label>
@@ -275,6 +281,31 @@ function drawSheet(){const {k,id}=S.open,c=S[k].get(id);if(!c){closeSheet();retu
  <button class="add" data-act="addln">＋ 現場を追加</button></div>`;
  upTot();
 }
+function drawView(k,c){const L=K[k],t=tot(c);
+ const pct=(v,l)=>v==null?'':cm(v)+(l.unit2==='式'?'式':'%');
+ const ctr=l=>{const v=pnum(l.contract);return l.contract===''||l.contract==null?'':v==null?esc(l.contract):cm(v)+(l.unit==='万'?'万':'')};
+ const nk=l=>l.ninku==null?'':cm(l.ninku)+(l.unit&&l.unit!=='万'?l.unit:'');
+ const yy=v=>v==null||v===''?'':cm(v);
+ const head=k==='ap'?['現場名',L.contract,'先月出来高','今月出来高','人工','相殺','支払合計','振込金額']:['現場名',L.contract,'先月出来高','今月出来高','人工','今月売上','相殺','振込金額','注文書'];
+ const row=l=>{const net=n(l.amount)-n(l.offset),has=l.amount!=null||l.offset!=null;
+  const cells=k==='ap'?[ctr(l),pct(l.prev,l),pct(l.cur,l),nk(l),yy(l.offset),yy(l.amount),has?cm(net):'']:[ctr(l),pct(l.prev,l),pct(l.cur,l),nk(l),yy(l.amount),yy(l.offset),has?cm(net):'',esc(l.order)];
+  return `<tr><td class="nm">${esc(l.site)}${l.memo?`<div class="note">${esc(l.memo)}</div>`:''}</td>${cells.map((x,j)=>`<td class="num${j===cells.length-(k==='ar'?2:1)?' em':''}">${x}</td>`).join('')}</tr>`};
+ const sumOff=c.lines.reduce((a,l)=>a+n(l.offset),0);
+ const foot=k==='ap'?['','','','',cm(sumOff),cm(t.sales),cm(t.sales-sumOff)]:['','','','',cm(t.sales),cm(sumOff),cm(t.sales-sumOff),''];
+ const adjRow=n(c.adj)?`<tr><td class="nm">会社単位の相殺</td>${(k==='ap'?['','','','',cm(c.adj),'',cm(-c.adj)]:['','','','','',cm(c.adj),cm(-c.adj),'']).map(x=>`<td class="num">${x}</td>`).join('')}</tr>`:'';
+ const others=[...S[k].values()].filter(x=>x.name===c.name).sort((a,b)=>a.ym<b.ym?-1:1);
+ const st=(f,on,lab)=>`<button class="tog" data-tog="${f}" aria-pressed="${!!c[f]}">${c[f]?'✓ '+lab+' '+on:lab+' まだ'}</button>`;
+ $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 一覧</button><span class="t">${esc(c.name||'会社')}</span><button data-act="edit">編集する</button></div>
+ <div class="pb"><div class="vh"><div><p class="note" style="margin:0">${ymLab(c.ym)} ${L.t}</p><h2>${esc(c.name||'（名前なし）')}</h2></div></div>
+ <p class="note">${[c.terms,k==='ar'?c.bank:'',c.cat==='相殺'?'相殺のみ（'+L.net+'に含めない）':c.cat].filter(Boolean).map(esc).join(' ・ ')||'締め・支払条件は未入力'}</p>
+ <div style="display:flex;gap:8px;margin:10px 0">${st('c1',L.c1on,L.c1)}${st('c2',L.c2on,L.c2)}</div>
+ <div class="tot"><div><span>${L.amt}</span><b class="num">${yen(t.sales)}</b></div><div><span>相殺</span><b class="num">${yen(t.off)}</b></div><div><span>${L.net}</span><b class="num">${yen(t.net)}</b></div></div>
+ ${c.lines.length?`<div class="scroll"><table class="ann led"><thead><tr>${head.map((h,j)=>`<th class="${j?'':'nm'}">${h}</th>`).join('')}</tr></thead>
+ <tbody>${c.lines.map(row).join('')}${adjRow}</tbody><tfoot><tr><td class="nm">計</td>${foot.map((x,j)=>`<td class="num">${x}</td>`).join('')}</tr></tfoot></table></div>
+ <p class="note">表が画面に収まらないときは横にスクロールできます。金額は税込・円。</p>`:'<p class="empty">現場がまだありません。「編集する」から追加できます。</p>'}
+ ${c.memo?`<h3>メモ</h3><p>${esc(c.memo)}</p>`:''}
+ ${others.length>1?`<h3>ほかの月の${esc(c.name)}</h3><div class="mos">${others.map(o=>`<button class="chip" data-mo="${esc(o.id)}" aria-pressed="${o.id===c.id}">${ymLab(o.ym)} <span class="num">${yen(tot(o).net)}</span></button>`).join('')}</div>`:''}
+ </div>`}
 function curCo(){return S.open&&S[S.open.k].get(S.open.id)}
 function upTot(){const c=curCo();if(!c)return;const t=tot(c),L=K[S.open.k];
  $('#tot').innerHTML=`<div><span>${L.amt}</span><b class="num">${yen(t.sales)}</b></div><div><span>相殺</span><b class="num">${yen(t.off)}</b></div><div><span>${L.net}</span><b class="num">${yen(t.net)}</b></div>`;
@@ -329,15 +360,18 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  if(b.dataset.annt){S.annT=b.dataset.annt;S.q='';render();return}
  if(b.dataset.cell){editCell(b);return}
  if(b.dataset.tog){const k=S.open&&S.open.k!=='ord'?S.open.k:S.tab;const id=S.open&&S.open.k!=='ord'?S.open.id:b.closest('.co').dataset.id;const c=S[k].get(id);if(!c)return;
-  c[b.dataset.tog]=!c[b.dataset.tog];saveCo(k,c,0);if(S.open)drawSheet();else render();return}
+  c[b.dataset.tog]=!c[b.dataset.tog];saveCo(k,c,0);if(S.open){const y=$('#panel').scrollTop;drawSheet();$('#panel').scrollTop=y}else render();return}
  if(b.dataset.ord!=null){openOrd(+b.dataset.ord);return}
+ if(b.dataset.mo){const o=S[S.open.k].get(b.dataset.mo);if(o){S.ym=o.ym;S.open.id=o.id;drawSheet();$('#panel').scrollTop=0}return}
  if(b.classList.contains('co')&&b.dataset.id){openCo(S.tab,b.dataset.id);return}
  const a=b.dataset.act;if(!a)return;
  if(a==='close')closeSheet();
+ else if(a==='edit'){S.open.mode='edit';drawSheet();$('#panel').scrollTop=0}
+ else if(a==='view'){S.open.mode='view';drawSheet()}
  else if(a==='import')importSeed();
  else if(a==='newmonth')newMonth();
  else if(a==='used'){S.annUsed=!S.annUsed;render()}
- else if(a==='addco'){const k=S.tab,id=uid(S.ym+'-'+k);const c={id,ym:S.ym,sort:Date.now(),name:'',terms:'',bank:'',cat:'',adj:0,c1:false,c2:false,memo:'',lines:[blank()]};S[k].set(id,c);saveCo(k,c,0);openCo(k,id)}
+ else if(a==='addco'){const k=S.tab,id=uid(S.ym+'-'+k);const c={id,ym:S.ym,sort:Date.now(),name:'',terms:'',bank:'',cat:'',adj:0,c1:false,c2:false,memo:'',lines:[blank()]};S[k].set(id,c);saveCo(k,c,0);openCo(k,id,'edit')}
  else if(a==='addln'){const c=curCo();c.lines.push(blank());saveCo(S.open.k,c,0);drawSheet();const ls=document.querySelectorAll('#panel .ln');ls[ls.length-1].scrollIntoView({block:'center'})}
  else if(a==='delln'){const c=curCo(),i=+b.dataset.i;if(await ask(`現場「${c.lines[i].site||'（名前なし）'}」を削除しますか？`,'削除する')){c.lines.splice(i,1);saveCo(S.open.k,c,0);drawSheet()}}
  else if(a==='delco'){const c=curCo();if(await ask(`「${c.name||'（名前なし）'}」を${ymLab(c.ym)}から削除しますか？`,'削除する')){S[S.open.k].delete(c.id);save(pathOf(S.open.k,c),{__del:true},0);closeSheet()}}
