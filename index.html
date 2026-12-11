@@ -124,6 +124,12 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 .doc{border:1.5px dashed var(--line);border-radius:12px;padding:16px;background:var(--card)}
 .doc h4{margin:0 0 6px;font-size:16px}.doc p{margin:0}
 .doc.has{border-style:solid;border-color:var(--co2)}.doc .it{padding:10px 0;border-bottom:1px solid var(--line)}.doc .it:first-of-type{padding-top:4px}.doc .it .db{margin-top:6px}.doc .fn{display:block;word-break:break-all;color:var(--co2);font-weight:500;margin:6px 0 2px}.doc img{display:block;max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--line)}.doc .db{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pv{position:fixed;inset:0;z-index:55;background:#3b4150;display:flex;flex-direction:column}.pv[hidden]{display:none}
+.pv .ph{flex:none}.pv .ph a{color:var(--tk);font-size:14px;white-space:nowrap;padding:0 6px}
+.pvb{flex:1;overflow:auto;padding:8px;text-align:center;-webkit-overflow-scrolling:touch}.pvb canvas,.pvb img{display:block;margin:0 auto 10px;background:#fff;max-width:none;box-shadow:0 2px 10px rgba(0,0,0,.35)}.pvb img{max-width:100%}.pvb .note{color:#dfe3ec}
+.rd{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--zone)}.rd>b{display:block;font-size:13px;margin-bottom:6px}.rd .kv{font-size:14px}
+.ok{color:#12804a;font-weight:600;margin:8px 0 0}.ng{color:var(--warn);font-weight:600;margin:8px 0 0}
+.sel{width:100%;height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--card);font-size:16px;margin-top:4px}
 .kv{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:0;font-size:15px}.kv dt{color:var(--mute)}.kv dd{margin:0}
 .led td{padding:10px;text-align:right;white-space:nowrap}.led td.nm,.led th.nm{white-space:normal;min-width:8em;max-width:12em}
 .led tbody tr:nth-child(even) td{background:var(--zone)}.led tbody tr:nth-child(even) td.nm{background:var(--zone)}
@@ -163,6 +169,8 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 <div class="dlg" id="dlg" hidden><div><p id="dlgT"></p><div class="bt"><button class="btn ghost" id="dlgN">やめる</button><button class="btn" id="dlgY">OK</button></div></div></div>
 <div id="toast" role="status"></div>
 <input type="file" id="fileIn" accept="application/pdf,image/*" multiple hidden>
+<input type="file" id="readIn" accept="application/pdf,image/*" multiple hidden>
+<div class="pv" id="pv" hidden><div class="ph"><button data-act="pvclose">‹ 閉じる</button><span class="t" id="pvT"></span><button data-act="pvzm" aria-label="縮小">－</button><button data-act="pvzp" aria-label="拡大">＋</button><a id="pvOpen" href="#" target="_blank" rel="noopener">別の画面で開く</a></div><div class="pvb" id="pvB"></div></div>
 <script>
 {
 const S={db:null,ar:new Map(),ap:new Map(),ann:{},ord:null,ym:null,tab:'sum',q:'',flt:'all',annT:'sales',annUsed:true,open:null,ro:false,loaded:{ar:false,ap:false,ann:false},local:false,edit:null};
@@ -268,8 +276,8 @@ function card(k,c){const L=K[k],t=tot(c),act=c.lines.filter(l=>n(l.amount)).leng
 
 /* ---------- company editor ---------- */
 function openCo(k,id,mode='view',li,from){S.open={k,id,mode,li,from};$('#sheet').hidden=false;drawSheet();$('#panel').scrollTop=0;document.body.style.overflow='hidden'}
-function closeSheet(){S.open=null;$('#sheet').hidden=true;document.body.style.overflow='';render()}
-function drawSheet(){const {k,id}=S.open,c=S[k].get(id);if(!c){closeSheet();return}const L=K[k];
+function closeSheet(){closePv();S.open=null;$('#sheet').hidden=true;document.body.style.overflow='';render()}
+function drawSheet(){if(S.open&&S.open.k==='rq'){drawRq();return}const {k,id}=S.open,c=S[k].get(id);if(!c){closeSheet();return}const L=K[k];
  if(S.open.mode==='doc'){drawDoc(k,c,S.open.li);return}
  if(S.open.mode!=='edit'){drawView(k,c);return}
  const opt=(arr,v)=>arr.map(u=>`<option value="${esc(u)}"${u===(v||'')?' selected':''}>${esc(u||'—')}</option>`).join('');
@@ -333,7 +341,7 @@ const canUp=()=>!!S.as&&!S.local&&!S.ro;
 const docList=l=>Object.entries(l.docs||{}).filter(([,d])=>d&&d.id).sort((a,b)=>String(a[1].at||'').localeCompare(String(b[1].at||'')));
 function docBox(l){const list=docList(l),up=canUp(),dis=S.upl?' disabled':'';
  const item=([f,d])=>{const u='/_blob/'+encodeURIComponent(d.id),meta=[DKL[f]?'以前の「'+DKL[f]+'」枠':'',d.at?new Date(d.at).toLocaleDateString('ja-JP'):'',d.size?fsz(d.size):''].filter(Boolean).join(' ・ ');
-  return `<div class="it">${/^image\//.test(d.type||'')?`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(d.name||DOC)}"></a>`:''}<a class="fn" href="${u}" target="_blank" rel="noopener">${esc(d.name||DOC)}</a><p class="note">${esc(meta)}</p>${up?`<div class="db"><button class="btn danger" data-rm="${esc(f)}"${dis}>外す</button></div>`:''}</div>`};
+  return `<div class="it">${/^image\//.test(d.type||'')?`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(d.name||DOC)}"></a>`:''}<a class="fn" href="${u}" target="_blank" rel="noopener">${esc(d.name||DOC)}</a><p class="note">${esc(meta)}</p>${readBox(d.read,l,S.open.k)}<div class="db"><button class="btn ghost" data-pv="${esc(f)}">開く</button>${up&&canRead()&&(isPdf(d)||/^image\//.test(d.type||''))?`<button class="btn ghost" data-rd="${esc(f)}"${S.rd?' disabled':''}>${S.rd===f?'読み取り中…':d.read?'読み直す':'中身を読み取る'}</button>`:''}${up?`<button class="btn danger" data-rm="${esc(f)}"${dis}>外す</button>`:''}</div></div>`};
  return `<div class="doc${list.length?' has':''}"><h4>${DOC}${list.length?` <span class="tag">${list.length}件</span>`:''}</h4>
  ${list.length?list.map(item).join(''):'<p class="note">まだ添付されていません。</p>'}
  ${up?`<div class="db"><button class="btn${list.length?' ghost':''}" data-up="add"${dis}>${S.upl?'添付中… '+S.upl:list.length?'＋ 追加で添付する':'添付する'}</button></div>`:''}</div>`}
@@ -356,6 +364,107 @@ async function attach(files){const t=S.upT;S.upT=null;files=[...(files||[])];if(
 async function unattach(f){const c=curCo(),l=c&&c.lines[S.open.li],d=l&&l.docs&&l.docs[f];if(!d)return;
  if(!await ask(`「${d.name||DOC}」を外しますか？`,'外す'))return;
  const {[f]:_,...rest}=l.docs;l.docs=rest;saveCo(S.open.k,c,0);drawSheet();dropAsset(d.id);toast('「'+(d.name||DOC)+'」を外しました')}
+/* ---------- PDFの表示と読み取り ----------
+   表示：PDF.js（cdnjs）でページを canvas に描く。読み取り：PDFの文字を取り出して Claude（sample）に渡し、
+   文字が取れないスキャンPDFと写真は画像として渡す。結果は docs の各ファイルの read に保存する */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfP=null;
+const addJs=src=>new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=j;document.head.appendChild(s)});
+const loadPdf=()=>pdfP||(pdfP=addJs(PDFJS+'pdf.min.js').then(()=>addJs(PDFJS+'pdf.worker.min.js')).then(()=>{const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';return L}).catch(e=>{pdfP=null;throw e}));
+const openPdf=async src=>(await loadPdf()).getDocument({...src,isEvalSupported:false}).promise;
+const isPdf=d=>/pdf/i.test(d.type||'')||/\.pdf$/i.test(d.name||'');
+const canRead=()=>!!S.sm&&!S.local;
+let pv=null;
+async function openPv(d){const u='/_blob/'+encodeURIComponent(d.id);pv={d,u,zoom:1,doc:null};
+ const o=$('#pv');o.hidden=false;$('#pvT').textContent=d.name||DOC;$('#pvOpen').href=u;
+ const b=$('#pvB');b.innerHTML='<p class="note">読み込み中…</p>';
+ if(!isPdf(d)){b.innerHTML=`<img src="${u}" alt="${esc(d.name||DOC)}">`;return}
+ try{pv.doc=await openPdf({url:u});await drawPv()}catch(_){b.innerHTML=`<p class="note">このPDFはアプリの中で表示できませんでした。上の「別の画面で開く」から開いてください。</p>`}}
+async function drawPv(){if(!pv||!pv.doc)return;const b=$('#pvB'),me=pv,W=Math.min(b.clientWidth-16,1000)*me.zoom,dpr=Math.min(devicePixelRatio||1,2),N=Math.min(me.doc.numPages,40);
+ b.innerHTML=`<p class="note">${me.doc.numPages}ページ${me.doc.numPages>N?'（最初の'+N+'ページを表示）':''}</p>`;
+ for(let p=1;p<=N;p++){if(pv!==me)return;const pg=await me.doc.getPage(p),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:W/v1.width*dpr});
+  const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;cv.style.width=Math.round(vp.width/dpr)+'px';b.appendChild(cv);
+  await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}}
+function closePv(){pv=null;$('#pv').hidden=true;$('#pvB').innerHTML=''}
+async function pageJpeg(pdf,p){const pg=await pdf.getPage(p),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2.5,1600/v1.width)});
+ const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
+ await pg.render({canvasContext:g,viewport:vp}).promise;return new Promise(r=>cv.toBlob(r,'image/jpeg',.85))}
+function cands(){const out=[];for(const k of ['ar','ap'])for(const c of cos(k))c.lines.forEach((l,i)=>{if(l.site)out.push({k,id:c.id,li:i,lab:`${k==='ar'?'売掛':'買掛'} ${c.name} / ${l.site}`,c,l})});return out}
+const candTxt=cs=>cs.map((x,n)=>`${n+1}. ${x.k==='ar'?'売掛（当社が受注。相手は得意先）':'買掛（当社が発注。相手は外注・仕入先）'} / 会社: ${x.c.name} / 現場: ${x.l.site}${x.l.contract?` / ${K[x.k].contract}: ${x.l.contract}${x.l.unit||''}`:''}`).join('\n');
+async function readDoc(blob,type,name,cs){let text='',imgs=[];
+ if(/pdf/i.test(type)||/\.pdf$/i.test(name||'')){const pdf=await openPdf({data:new Uint8Array(await blob.arrayBuffer())});
+  for(let p=1;p<=Math.min(pdf.numPages,6);p++){const tc=await (await pdf.getPage(p)).getTextContent();text+=`\n--- ${p}ページ ---\n`+tc.items.map(it=>it.str+(it.hasEOL?'\n':'')).join('')}
+  if(text.replace(/[\s\-ページ0-9]/g,'').length<40){const lim=await S.sm.limits().catch(()=>null);if(!lim||!lim.images)throw {code:'scan'};
+   text='';for(let p=1;p<=Math.min(pdf.numPages,lim.images.maxCount,3);p++)imgs.push(await pageJpeg(pdf,p))}}
+ else if(/^image\//.test(type))imgs=[blob];else throw {code:'type'};
+ const prompt=`あなたは空調設備工事会社「真空調」の経理アシスタントです。${imgs.length?'添付画像':'下のテキスト'}は、工事の「注文書」または「請書（注文請書）」などの書類です。
+内容を読み取り、次の形のJSONだけを返してください（分からない項目は null）。
+{"kind":"注文書|請書|見積書|請求書|契約書|その他","issuer":"発行した会社名","to":"宛先の会社名","site":"工事名・現場名","amount":税込金額の数値,"amount_ex":税抜金額の数値,"date":"発行日 YYYY-MM-DD","term":"工期","no":"注文番号など","pay":"支払条件","note":"確認したほうがよい点を短く","match":いちばん当てはまる候補の番号,"confidence":"高|中|低"}
+金額は円の数値で（カンマなし）。match は下の候補から、会社名と現場名（工事名）が合うものを選び、どれも合わなければ null。
+候補:
+${candTxt(cs)}${text?`
+
+書類のテキスト:
+<<<
+${text.slice(0,15000)}
+>>>`:''}`;
+ const r=await S.sm.json(prompt,imgs.length?{images:imgs}:{});
+ const str=v=>v==null?null:String(v).slice(0,200),num=v=>{const x=pnum(v);return x==null?null:x};
+ const m=parseInt(r&&r.match,10);
+ return {kind:str(r.kind),issuer:str(r.issuer),to:str(r.to),site:str(r.site),amount:num(r.amount),amount_ex:num(r.amount_ex),date:str(r.date),term:str(r.term),no:str(r.no),pay:str(r.pay),note:str(r.note),confidence:str(r.confidence),match:m>=1&&m<=cs.length?cs[m-1]:null,at:new Date().toISOString()}}
+const smErr=e=>({not_granted:'Claudeの利用が許可されていません',sampling_disabled:'このアカウントではClaudeを使えません',rate_limited:'混み合っています。少し待ってからもう一度お試しください',scan:'文字のないPDFです。写真で添付すると読み取れます',type:'PDFか画像だけ読み取れます',invalid_json:'うまく読み取れませんでした。もう一度お試しください',refused:'この書類は読み取れませんでした',image_rejected:'画像が大きすぎるか、形式に対応していません',session_expired:'もう一度サインインしてください'}[e&&e.code]||'読み取りに失敗しました');
+const readKeep=r=>{const {match,...o}=r;return o};
+function readBox(r,l,k){if(!r)return '';const yen0=v=>v==null?'':yen(v);
+ const c=pnum(l.contract),base=c==null?null:l.unit==='万'?c*1e4:!l.unit?c:null;
+ const hit=base!=null&&(r.amount_ex===base||r.amount===base||Math.round(n(r.amount)/1.1)===base);
+ const rows=[['種類',r.kind],['発行元',r.issuer],['宛先',r.to],['工事名',r.site],['金額（税込）',yen0(r.amount)],['金額（税抜）',yen0(r.amount_ex)],['日付',r.date],['工期',r.term],['番号',r.no],['支払条件',r.pay]].filter(([,v])=>v);
+ return `<div class="rd"><b>読み取り結果</b><dl class="kv">${rows.map(([a,v])=>`<dt>${a}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+ ${base!=null&&(r.amount||r.amount_ex)?`<p class="${hit?'ok':'ng'}">${hit?'✓ 台帳の'+K[k].contract+'（'+yen(base)+'）と一致':'台帳の'+K[k].contract+'は '+yen(base)+'。書類の金額と違います'}</p>`:''}
+ ${r.note?`<p class="note">メモ：${esc(r.note)}</p>`:''}</div>`}
+async function readSaved(f){const c=curCo(),l=c&&c.lines[S.open.li],d=l&&l.docs&&l.docs[f];if(!d||S.rd)return;
+ S.rd=f;drawSheet();const me={k:S.open.k,id:S.open.id,li:S.open.li,site:l.site};
+ try{const blob=await (await fetch('/_blob/'+encodeURIComponent(d.id))).blob();
+  const cs=[{k:me.k,id:me.id,li:me.li,lab:'',c,l}];const r=await readDoc(blob,d.type||blob.type,d.name,cs);
+  const c2=S[me.k].get(me.id),l2=c2&&c2.lines[me.li];if(l2&&l2.site===me.site&&l2.docs&&l2.docs[f]){l2.docs={...l2.docs,[f]:{...l2.docs[f],read:readKeep(r)}};saveCo(me.k,c2,0);toast('読み取りました')}}
+ catch(e){toast(smErr(e))}S.rd=null;if(S.open&&S.open.mode==='doc')drawSheet()}
+function putDoc(k,id,li,entry){const c=S[k].get(id),l=c&&c.lines[li];if(!l)return false;
+ const key=l.docs&&l.docs.both?'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,5):'both';
+ l.docs={...(l.docs||{}),[key]:entry};if(k==='ar')l.order='済';saveCo(k,c,0);return true}
+/* まとめて読み取り → 現場に振り分け */
+S.rq=[];
+function startRq(files){files=[...(files||[])].filter(f=>f.size<=32*1048576);if(!files.length)return;
+ files.forEach(f=>S.rq.push({file:f,name:f.name||'書類',type:f.type||'',size:f.size,st:'new',pick:'',res:null,asset:null,err:''}));
+ openRq();runRq()}
+function openRq(){S.open={k:'rq'};$('#sheet').hidden=false;document.body.style.overflow='hidden';drawSheet()}
+async function runRq(){if(S.rqBusy)return;S.rqBusy=true;
+ for(const it of S.rq){if(it.st!=='new')continue;const cs=cands();it.cs=cs.map(x=>({v:`${x.k}|${x.id}|${x.li}`,lab:x.lab}));
+  it.st='up';drawRqIf();
+  try{const r=await S.as.upload(it.file);it.asset={id:r.id,type:r.contentType||it.type,size:r.sizeBytes||it.size}}catch(e){it.st='err';it.err=e&&e.code==='quota_exceeded'?'保存容量の上限です':'アップロードに失敗しました';drawRqIf();continue}
+  it.st='read';drawRqIf();
+  try{const r=await readDoc(it.file,it.type,it.name,cs);it.res=r;it.pick=r.match?`${r.match.k}|${r.match.id}|${r.match.li}`:'';it.st='ok'}
+  catch(e){it.st='ok';it.err=smErr(e)}
+  drawRqIf()}
+ S.rqBusy=false;drawRqIf();if(S.tab==='docs'&&!S.open)render()}
+const drawRqIf=()=>{if(S.open&&S.open.k==='rq'&&!(document.activeElement&&document.activeElement.closest('#panel select')))drawSheet()};
+function drawRq(){const st={new:'待っています',up:'アップロード中…',read:'Claude が読み取り中…（数十秒かかることがあります）'};
+ const card=(it,i)=>{const r=it.res;let body='';
+  if(it.st==='done')body=`<p class="ok">✓ ${esc(it.doneTo)} に添付しました</p>`;
+  else if(it.st==='skip')body='<p class="note">添付しませんでした</p>';
+  else if(st[it.st])body=`<p class="note">${st[it.st]}</p>`;
+  else{body=`${it.err?`<p class="ng">${esc(it.err)}</p>`:''}${r?`<dl class="kv">${[['種類',r.kind],['発行元',r.issuer],['宛先',r.to],['工事名',r.site],['金額（税込）',r.amount!=null?yen(r.amount):''],['日付',r.date]].filter(([,v])=>v).map(([a,v])=>`<dt>${a}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${r.note?`<p class="note">メモ：${esc(r.note)}</p>`:''}`:''}
+   ${it.asset?`<label class="fl" style="margin-top:10px">添付する現場${r&&r.match?`（Claude の見立て：確からしさ ${esc(r.confidence||'—')}）`:''}<select data-rqsel="${i}" class="sel"><option value="">選んでください</option>${(it.cs||[]).map(o=>`<option value="${esc(o.v)}"${o.v===it.pick?' selected':''}>${esc(o.lab)}</option>`).join('')}</select></label>
+   <div class="db"><button class="btn" data-rqok="${i}">この現場に添付</button><button class="btn ghost" data-rqno="${i}">添付しない</button></div>`:''}`}
+  return `<div class="doc has"><h4 style="word-break:break-all">${esc(it.name)}</h4>${body}</div>`};
+ $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 注文書・請書の一覧</button><span class="t"></span><span></span></div>
+ <div class="pb"><h2>読み取りと振り分け</h2><p class="note">Claude が書類を読んで、どの現場の書類かを選んでいます。合っているか確かめてから「この現場に添付」を押してください。</p>
+ <div class="docs">${S.rq.map(card).join('')}</div>
+ <button class="add" data-act="rqmore">＋ ほかの書類も読み取る</button>${S.rq.some(x=>x.st==='done'||x.st==='skip')?'<button class="add" data-act="rqclear">終わったものを片付ける</button>':''}</div>`}
+async function rqOk(i){const it=S.rq[i];if(!it||!it.asset)return;if(!it.pick){toast('添付する現場を選んでください');return}
+ const [k,id,li]=it.pick.split('|'),c=S[k].get(id),l=c&&c.lines[+li];if(!l){toast('その現場が見つかりません');return}
+ const e={id:it.asset.id,name:it.name,type:it.asset.type,size:it.asset.size,at:new Date().toISOString()};if(it.res)e.read=readKeep(it.res);
+ if(putDoc(k,id,+li,e)){it.st='done';it.doneTo=`${c.name} / ${l.site}`;it.file=null;toast('添付しました')}drawSheet()}
+function rqNo(i){const it=S.rq[i];if(!it)return;if(it.asset)dropAsset(it.asset.id);it.st='skip';it.file=null;drawSheet()}
+
 function drawDoc(k,c,i){const L=K[k],l=c.lines[i];if(!l){S.open.mode='view';drawView(k,c);return}
  const ctr=pnum(l.contract),money=l.contract===''||l.contract==null?'未入力':ctr==null?esc(l.contract):cm(ctr)+(l.unit==='万'?'万円':'円'+(l.unit?' / '+esc(l.unit):''));
  $('#panel').innerHTML=`<div class="ph">${S.open.from==='docs'?'<button data-act="close">‹ 注文書・請書の一覧</button>':'<button data-act="view">‹ 表にもどる</button>'}<span class="t">${S.open.from==='docs'?'':'注文書・請書'}</span><span></span></div>
@@ -378,6 +487,7 @@ function docsView(){const q=S.q.trim(),dk=S.dk||'all',rows=[];
  <div class="tools"><input type="search" id="q" placeholder="会社名・現場名でさがす" value="${esc(S.q)}" aria-label="検索">
  ${chip('data-flt','all','すべて',S.flt)}${chip('data-flt','has','添付あり',S.flt)}${chip('data-flt','none','未添付',S.flt)}</div>
  <div class="tools">${chip('data-dk','all','売掛・買掛',dk)}${chip('data-dk','ar','売掛だけ',dk)}${chip('data-dk','ap','買掛だけ',dk)}</div>
+ ${canUp()&&canRead()?`<div class="tools"><button class="btn" data-act="rqstart">PDF・写真を読み取って振り分ける</button>${S.rq.length?`<button class="btn ghost" data-act="rqopen">読み取り結果（${S.rq.filter(x=>x.st!=='done'&&x.st!=='skip').length}件）</button>`:''}</div>`:''}
  <div class="sum"><span>添付済み <b class="num">${has} / ${rows.length}</b> 現場</span><span>ファイル <b class="num">${files}</b> 件</span></div>
  ${sec('ar')}${sec('ap')}${list.length?'':'<p class="note">該当する現場はありません。</p>'}
  <p class="note">現場を押すと、その現場の注文書・請書を見たり添付したりできます。</p>`}
@@ -437,6 +547,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  if(b.dataset.tog){const k=S.open&&S.open.k!=='ord'?S.open.k:S.tab;const id=S.open&&S.open.k!=='ord'?S.open.id:b.closest('.co').dataset.id;const c=S[k].get(id);if(!c)return;
   c[b.dataset.tog]=!c[b.dataset.tog];saveCo(k,c,0);if(S.open){const y=$('#panel').scrollTop;drawSheet();$('#panel').scrollTop=y}else render();return}
  if(b.dataset.ord!=null){openOrd(+b.dataset.ord);return}
+ if(b.dataset.pv!=null&&S.open){const l=curCo().lines[S.open.li],d=l&&l.docs&&l.docs[b.dataset.pv];if(d)openPv(d);return}
+ if(b.dataset.rd!=null&&S.open){readSaved(b.dataset.rd);return}
+ if(b.dataset.rqok!=null){rqOk(+b.dataset.rqok);return}
+ if(b.dataset.rqno!=null){rqNo(+b.dataset.rqno);return}
  if(b.dataset.dli!=null){openCo(b.dataset.dk,b.dataset.cid,'doc',+b.dataset.dli,'docs');return}
  if(b.dataset.dk&&b.classList.contains('chip')){S.dk=b.dataset.dk;render();return}
  if(b.dataset.up&&S.open&&canUp()&&!S.upl){const l=curCo().lines[S.open.li];S.upT={k:S.open.k,id:S.open.id,li:S.open.li,f:b.dataset.up,site:l.site};const fi=$('#fileIn');fi.value='';fi.click();return}
@@ -446,6 +560,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  if(b.classList.contains('co')&&b.dataset.id){openCo(S.tab,b.dataset.id);return}
  const a=b.dataset.act;if(!a)return;
  if(a==='close')closeSheet();
+ else if(a==='pvclose')closePv();
+ else if(a==='pvzm'||a==='pvzp'){if(pv){pv.zoom=Math.min(3,Math.max(.5,pv.zoom*(a==='pvzp'?1.25:.8)));drawPv()}}
+ else if(a==='rqstart'||a==='rqmore'){if(!S.as){toast('保存先につながっていません');return}const fi=$('#readIn');fi.value='';fi.click()}
+ else if(a==='rqopen')openRq();
+ else if(a==='rqclear'){S.rq=S.rq.filter(x=>x.st!=='done'&&x.st!=='skip');drawSheet()}
  else if(a==='edit'){S.open.mode='edit';drawSheet();$('#panel').scrollTop=0}
  else if(a==='view'){S.open.mode='view';drawSheet()}
  else if(a==='import')importSeed();
@@ -466,10 +585,11 @@ document.addEventListener('input',e=>{const el=e.target;
  if(el.dataset.o&&S.open&&S.open.k==='ord'){const r=S.ord.rows[S.open.i];r[el.dataset.o]=el.dataset.o==='amount'?pnum(el.value):el.value;save('ord/list',S.ord);return}
  if(el.closest('#panel'))onEdit(e)});
 document.addEventListener('compositionend',e=>{if(e.target.id==='q')e.target.dispatchEvent(new Event('input',{bubbles:true}))});
-document.addEventListener('change',e=>{if(e.target.tagName==='SELECT'&&e.target.closest('#panel'))onEdit(e)});
+document.addEventListener('change',e=>{if(e.target.dataset.rqsel!=null){const it=S.rq[+e.target.dataset.rqsel];if(it)it.pick=e.target.value;return}if(e.target.tagName==='SELECT'&&e.target.closest('#panel'))onEdit(e)});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 $('#fileIn').addEventListener('change',e=>attach(e.target.files));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.open&&$('#dlg').hidden)closeSheet()});
+$('#readIn').addEventListener('change',e=>startRq(e.target.files));
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!$('#dlg').hidden)return;if(!$('#pv').hidden){closePv();return}if(S.open)closeSheet()});
 $('#mPrev').onclick=()=>{const ms=months(),i=ms.indexOf(S.ym);if(i>0){S.ym=ms[i-1];render()}};
 $('#mNext').onclick=()=>{const ms=months(),i=ms.indexOf(S.ym);if(i<ms.length-1){S.ym=ms[i+1];render()}};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['sum','ar','ap','ann','ord','docs'].includes(h)&&h!==S.tab){S.tab=h;render()}});
@@ -510,6 +630,7 @@ render();
 (async()=>{let db=null;try{db=await claude.use('db')}catch(_){}
  if(!db){clearTimeout(timer);offline();return}
  S.db=db;setSync('ok');
+ claude.use('sample').then(sm=>{S.sm=sm;if(S.open&&S.open.mode==='doc')drawSheet();else if(S.tab==='docs')render()}).catch(()=>{});
  claude.use('assets').then(a=>{S.as=a;if(S.open&&S.open.mode==='doc')drawSheet()}).catch(()=>{});
  const err=e=>{clearTimeout(timer);setSync('off');toast('データにつながりません'+(e&&e.code?'（'+e.code+'）':''));if(!S.ar.size)offline()};
  db.collection('ar').onSnapshot(s=>{apply('ar',s);if(S.loaded.ar)clearTimeout(timer);refresh()},err);
