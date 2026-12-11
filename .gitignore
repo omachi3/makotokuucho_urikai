@@ -1,0 +1,6 @@
+node_modules/
+*.xlsx
+*.zip
+xlsx/
+.env
+
