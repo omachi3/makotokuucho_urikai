@@ -117,7 +117,7 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 .docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:12px}
 .doc{border:1.5px dashed var(--line);border-radius:12px;padding:16px;background:var(--card)}
 .doc h4{margin:0 0 6px;font-size:16px}.doc p{margin:0}
-.doc.has{border-style:solid;border-color:var(--co2)}.doc .fn{display:block;word-break:break-all;color:var(--co2);font-weight:500;margin:6px 0 2px}.doc img{display:block;max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--line)}.doc .db{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.doc.has{border-style:solid;border-color:var(--co2)}.doc .it{padding:10px 0;border-bottom:1px solid var(--line)}.doc .it:first-of-type{padding-top:4px}.doc .it .db{margin-top:6px}.doc .fn{display:block;word-break:break-all;color:var(--co2);font-weight:500;margin:6px 0 2px}.doc img{display:block;max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--line)}.doc .db{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .kv{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:0;font-size:15px}.kv dt{color:var(--mute)}.kv dd{margin:0}
 .led td{padding:10px;text-align:right;white-space:nowrap}.led td.nm,.led th.nm{white-space:normal;min-width:8em;max-width:12em}
 .led tbody tr:nth-child(even) td{background:var(--zone)}.led tbody tr:nth-child(even) td.nm{background:var(--zone)}
@@ -155,7 +155,7 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
 <div class="dlg" id="dlg" hidden><div><p id="dlgT"></p><div class="bt"><button class="btn ghost" id="dlgN">やめる</button><button class="btn" id="dlgY">OK</button></div></div></div>
 <div id="toast" role="status"></div>
-<input type="file" id="fileIn" accept="application/pdf,image/*" hidden>
+<input type="file" id="fileIn" accept="application/pdf,image/*" multiple hidden>
 <script>
 {
 const S={db:null,ar:new Map(),ap:new Map(),ann:{},ord:null,ym:null,tab:'sum',q:'',flt:'all',annT:'sales',annUsed:true,open:null,ro:false,loaded:{ar:false,ap:false,ann:false},local:false,edit:null};
@@ -318,41 +318,45 @@ function drawView(k,c){const L=K[k],t=tot(c);
  ${c.memo?`<h3>メモ</h3><p>${esc(c.memo)}</p>`:''}
  ${others.length>1?`<h3>ほかの月の${esc(c.name)}</h3><div class="mos">${others.map(o=>`<button class="chip" data-mo="${esc(o.id)}" aria-pressed="${o.id===c.id}">${ymLab(o.ym)} <span class="num">${yen(tot(o).net)}</span></button>`).join('')}</div>`:''}
  </div>`}
-/* 注文書・請書：現場ごとに1つの枠でまとめて添付（ファイルは assets、行には id を保存）。
-   order / uke は以前の別々の枠で添付したもの。残っていれば表示だけする */
-const DK=[['both','注文書・請書'],['order','注文書'],['uke','請書']],dkLab=f=>(DK.find(x=>x[0]===f)||[])[1]||'書類';
+/* 注文書・請書：現場ごとに1つの枠へ何件でも添付（ファイルは assets、行の docs に id を保存）。
+   docs のキーは 'both'（最初の1件）、'order' / 'uke'（以前の別々の枠）、'x…'（追加分）。どれも同じ一覧に出す */
+const DOC='注文書・請書',DKL={order:'注文書',uke:'請書'};
 const fsz=b=>b>=1048576?(b/1048576).toFixed(1)+'MB':Math.max(1,Math.round(b/1024))+'KB';
 const canUp=()=>!!S.as&&!S.local&&!S.ro;
-function docBox(l,[f,lab]){const d=l.docs&&l.docs[f],u='/_blob/'+encodeURIComponent(d?d.id:''),busy=S.upl===f;
- const meta=d?[d.at?new Date(d.at).toLocaleDateString('ja-JP'):'',d.size?fsz(d.size):''].filter(Boolean).join(' ・ '):'';
- return `<div class="doc${d?' has':''}"><h4>${lab}</h4>${d?`${/^image\//.test(d.type||'')?`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${lab}"></a>`:''}<a class="fn" href="${u}" target="_blank" rel="noopener">${esc(d.name||lab)}</a><p class="note">${esc(meta)}</p>`:'<p class="note">まだ添付されていません。</p>'}
- ${canUp()?`<div class="db"><button class="btn${d?' ghost':''}" data-up="${f}"${S.upl?' disabled':''}>${busy?'添付中…':d?'差し替える':'添付する'}</button>${d?`<button class="btn danger" data-rm="${f}"${S.upl?' disabled':''}>外す</button>`:''}</div>`:''}</div>`}
+const docList=l=>Object.entries(l.docs||{}).filter(([,d])=>d&&d.id).sort((a,b)=>String(a[1].at||'').localeCompare(String(b[1].at||'')));
+function docBox(l){const list=docList(l),up=canUp(),dis=S.upl?' disabled':'';
+ const item=([f,d])=>{const u='/_blob/'+encodeURIComponent(d.id),meta=[DKL[f]?'以前の「'+DKL[f]+'」枠':'',d.at?new Date(d.at).toLocaleDateString('ja-JP'):'',d.size?fsz(d.size):''].filter(Boolean).join(' ・ ');
+  return `<div class="it">${/^image\//.test(d.type||'')?`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(d.name||DOC)}"></a>`:''}<a class="fn" href="${u}" target="_blank" rel="noopener">${esc(d.name||DOC)}</a><p class="note">${esc(meta)}</p>${up?`<div class="db"><button class="btn danger" data-rm="${esc(f)}"${dis}>外す</button></div>`:''}</div>`};
+ return `<div class="doc${list.length?' has':''}"><h4>${DOC}${list.length?` <span class="tag">${list.length}件</span>`:''}</h4>
+ ${list.length?list.map(item).join(''):'<p class="note">まだ添付されていません。</p>'}
+ ${up?`<div class="db"><button class="btn${list.length?' ghost':''}" data-up="add"${dis}>${S.upl?'添付中… '+S.upl:list.length?'＋ 追加で添付する':'添付する'}</button></div>`:''}</div>`}
 function inUse(id){for(const k of ['ar','ap'])for(const c of S[k].values())for(const l of c.lines)if(l.docs&&Object.values(l.docs).some(d=>d&&d.id===id))return true;return false}
 async function dropAsset(id){if(!S.as||!id||inUse(id))return;try{await S.as.delete(id)}catch(_){}}
-async function attach(file){const t=S.upT;S.upT=null;if(!file||!t||!S.as)return;
- if(file.size>32*1048576){toast('32MBまでのファイルにしてください');return}
- S.upl=t.f;if(S.open&&S.open.mode==='doc')drawSheet();
- try{const r=await S.as.upload(file);
-  const c=S[t.k].get(t.id),l=c&&c.lines[t.li];
-  if(!l||l.site!==t.site){dropAsset(r.id);toast('現場が変わったため添付を取り消しました');return}
-  const old=l.docs&&l.docs[t.f];
-  l.docs={...(l.docs||{}),[t.f]:{id:r.id,name:file.name||'',type:r.contentType||file.type||'',size:r.sizeBytes||file.size,at:new Date().toISOString()}};
-  if(t.k==='ar'&&(t.f==='both'||t.f==='order'))l.order='済';
-  saveCo(t.k,c,0);toast(dkLab(t.f)+'を添付しました');
-  if(old&&old.id!==r.id)dropAsset(old.id);
- }catch(e){toast(e&&e.code==='unsupported_type'?e.message:e&&e.code==='quota_exceeded'?'保存容量の上限です':'添付に失敗しました。通信を確認してください')}
- finally{S.upl=null;if(S.open&&S.open.mode==='doc')drawSheet()}}
+async function attach(files){const t=S.upT;S.upT=null;files=[...(files||[])];if(!files.length||!t||!S.as)return;
+ const big=files.filter(x=>x.size>32*1048576);if(big.length)toast('32MBを超えるファイルは添付できません（'+big.length+'件）');
+ files=files.filter(x=>x.size<=32*1048576);if(!files.length)return;
+ let ok=0;
+ for(let i=0;i<files.length;i++){const file=files[i];S.upl=files.length>1?(i+1)+' / '+files.length:' ';if(S.open&&S.open.mode==='doc')drawSheet();
+  try{const r=await S.as.upload(file);
+   const c=S[t.k].get(t.id),l=c&&c.lines[t.li];
+   if(!l||l.site!==t.site){dropAsset(r.id);toast('現場が変わったため添付を取り消しました');break}
+   const key=l.docs&&l.docs.both?'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,5):'both';
+   l.docs={...(l.docs||{}),[key]:{id:r.id,name:file.name||'',type:r.contentType||file.type||'',size:r.sizeBytes||file.size,at:new Date().toISOString()}};
+   if(t.k==='ar')l.order='済';
+   saveCo(t.k,c,0);ok++;
+  }catch(e){toast(e&&e.code==='unsupported_type'?e.message:e&&e.code==='quota_exceeded'?'保存容量の上限です':'添付に失敗しました。通信を確認してください');if(e&&e.code==='quota_exceeded')break}}
+ S.upl=null;if(ok)toast(DOC+'を'+ok+'件添付しました');if(S.open&&S.open.mode==='doc')drawSheet()}
 async function unattach(f){const c=curCo(),l=c&&c.lines[S.open.li],d=l&&l.docs&&l.docs[f];if(!d)return;
- if(!await ask(`${dkLab(f)}「${d.name||dkLab(f)}」を外しますか？`,'外す'))return;
- const {[f]:_,...rest}=l.docs;l.docs=rest;saveCo(S.open.k,c,0);drawSheet();dropAsset(d.id);toast(dkLab(f)+'を外しました')}
+ if(!await ask(`「${d.name||DOC}」を外しますか？`,'外す'))return;
+ const {[f]:_,...rest}=l.docs;l.docs=rest;saveCo(S.open.k,c,0);drawSheet();dropAsset(d.id);toast('「'+(d.name||DOC)+'」を外しました')}
 function drawDoc(k,c,i){const L=K[k],l=c.lines[i];if(!l){S.open.mode='view';drawView(k,c);return}
  const ctr=pnum(l.contract),money=l.contract===''||l.contract==null?'未入力':ctr==null?esc(l.contract):cm(ctr)+(l.unit==='万'?'万円':'円'+(l.unit?' / '+esc(l.unit):''));
  $('#panel').innerHTML=`<div class="ph"><button data-act="view">‹ 表にもどる</button><span class="t">注文書・請書</span><span></span></div>
  <div class="pb"><p class="note" style="margin:0">${ymLab(c.ym)} ${L.t} ・ ${esc(c.name)}</p><h2>${esc(l.site)}</h2>
  <dl class="kv"><dt>${k==='ar'?'得意先':'外注・仕入先'}</dt><dd>${esc(c.name)}</dd><dt>${L.contract}</dt><dd class="num">${money}</dd>
  ${k==='ar'?`<dt>注文書</dt><dd>${l.order==='済'?'受け取り済み（済）':l.order==='未'?'まだ（未）':'未入力'}</dd>`:''}</dl>
- <div class="docs">${DK.filter(([k])=>k==='both'||(l.docs&&l.docs[k])).map(x=>docBox(l,x)).join('')}</div>
- <p class="note">${canUp()?`注文書・請書をまとめて、PDFか写真で1つ添付できます（スマホならその場で撮影も可・32MBまで）。${k==='ar'?'添付すると「注文書」欄が「済」になります。':''}`:S.local?'保存先につながっていないため添付できません。':'添付・差し替えはこの台帳を編集できる人だけができます。'}</p></div>`}
+ <div class="docs">${docBox(l)}</div>
+ <p class="note">${canUp()?`注文書・請書をPDFか写真で添付できます。あとから何件でも追加できます（まとめて選ぶことも可・スマホならその場で撮影も可・1件32MBまで）。${k==='ar'?'添付すると「注文書」欄が「済」になります。':''}`:S.local?'保存先につながっていないため添付できません。':'添付はこの台帳を編集できる人だけができます。'}</p></div>`}
 function curCo(){return S.open&&S[S.open.k].get(S.open.id)}
 function upTot(){const c=curCo();if(!c)return;const t=tot(c),L=K[S.open.k];
  $('#tot').innerHTML=`<div><span>${L.amt}</span><b class="num">${yen(t.sales)}</b></div><div><span>相殺</span><b class="num">${yen(t.off)}</b></div><div><span>${L.net}</span><b class="num">${yen(t.net)}</b></div>`;
@@ -438,7 +442,7 @@ document.addEventListener('input',e=>{const el=e.target;
 document.addEventListener('compositionend',e=>{if(e.target.id==='q')e.target.dispatchEvent(new Event('input',{bubbles:true}))});
 document.addEventListener('change',e=>{if(e.target.tagName==='SELECT'&&e.target.closest('#panel'))onEdit(e)});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
-$('#fileIn').addEventListener('change',e=>attach(e.target.files&&e.target.files[0]));
+$('#fileIn').addEventListener('change',e=>attach(e.target.files));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.open&&$('#dlg').hidden)closeSheet()});
 $('#mPrev').onclick=()=>{const ms=months(),i=ms.indexOf(S.ym);if(i>0){S.ym=ms[i-1];render()}};
 $('#mNext').onclick=()=>{const ms=months(),i=ms.indexOf(S.ym);if(i<ms.length-1){S.ym=ms[i+1];render()}};
