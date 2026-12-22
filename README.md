@@ -28,6 +28,26 @@ Expand-Archive src.zip xlsx -Force
 node tools/extract.js xlsx seed.json
 ```
 
+## Claude アカウントなしで使う版（Web版）
+
+画面は `index.html` をそのまま使い、保存先だけを Supabase（プロジェクト shinkucho-ledger）に替えたものです。合言葉を入れて開きます。置き場所は Vercel です。
+
+| ファイル | 内容 |
+| --- | --- |
+| `web/shim.js` | 合言葉の画面と、Supabase への保存・添付 |
+| `web/gate.html` `web/gate.css` | 合言葉の画面の見た目 |
+| `web/vercel.json` | 安全のためのヘッダー設定 |
+| `tools/build-web.js` | 上をまとめて `web-dist/` を作るスクリプト |
+
+```powershell
+npm install
+npm run build
+cd web-dist
+vercel deploy --prod
+```
+
+台帳を見られるのは、Supabase の `private.members` に登録した利用者だけです。`seed.json` は `web-dist/` に入りません。
+
 ## 注意
 
 `seed.json` には取引先名と金額が入っています。リポジトリは非公開のままにしてください。

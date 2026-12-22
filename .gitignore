@@ -4,3 +4,6 @@ node_modules/
 xlsx/
 .env
 
+web-dist/
+.vercel/
+torikomi.json

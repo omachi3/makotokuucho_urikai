@@ -1,0 +1,10 @@
+{
+  "name": "shinkucho-ledger",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build-web.js"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.121.0"
+  }
+}
