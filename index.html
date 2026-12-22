@@ -65,7 +65,8 @@ h3{font-size:17px;margin:26px 0 10px}
 .co{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
 .co:hover{border-color:var(--co2)}
 .co .h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.co .nm{font-weight:700;font-size:16px;color:var(--co2)}.co .nm::after{content:" ›";font-weight:500}.co .amt{font-size:18px;font-weight:600}
+.co .nm{font-weight:700;font-size:16px;color:var(--co2)}.co .nm::after{content:" ›";font-weight:500}.co .amt{font-size:18px;font-weight:600;white-space:nowrap}
+.co .cmemo{flex:1 1 0;min-width:5em;font-size:13px;line-height:1.4;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .co .meta{font-size:13px;color:var(--mute);margin:2px 0 10px}
 .co .tg{display:flex;gap:8px}
 .tog{flex:1;height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-size:14px;font-weight:500}
@@ -250,7 +251,8 @@ function sumView(){
   <div><div class="lab">振込予定 合計</div><div class="val num">${yen(furi)}</div><div class="sub"><span>相殺の会社を除く</span><span></span></div></div>
  </div>
  <div class="two"><section><h3>チェック状況</h3><div class="chk">${ck('ar',ar,'c1','売掛表 確認済')}${ck('ar',ar,'c2','売掛表 請求書 送った')}${ck('ap',ap,'c1','買掛表 請求書 来た')}${ck('ap',ap,'c2','買掛表 確認済')}</div>
- ${isLast?`<h3>来月の準備</h3><p class="note">今月の会社と現場をコピーして${ymLab(nextYm(S.ym))}を作ります（今月出来高は「先月出来高」に移り、金額とチェックは空になります）。</p><button class="btn ghost" data-act="newmonth">${ymLab(nextYm(S.ym))}を作る</button>`:''}</section>
+ ${isLast?`<h3>来月の準備</h3><p class="note">今月の会社と現場をコピーして${ymLab(nextYm(S.ym))}を作ります（今月出来高は「先月出来高」に移り、金額とチェックは空になります）。</p><button class="btn ghost" data-act="newmonth">${ymLab(nextYm(S.ym))}を作る</button>`:''}
+ ${S.inst==='available'||S.inst==='installed'?`<h3>パソコンのアプリ</h3><p class="note">${S.inst==='installed'?'このパソコンにはアプリが入っています。':'専用のウィンドウとアイコンで開けるようになります。データは今と同じものを使います。'}</p>${S.inst==='available'?'<button class="btn ghost" data-act="install">アプリとして入れる</button>':S.dt.install.open?'<button class="btn ghost" data-act="openapp">アプリを開く</button>':''}`:''}</section>
  <section><h3>月別の推移（税込）</h3>${trend()}</section></div>`;
 }
 function trend(){
@@ -273,7 +275,7 @@ function listView(k){
  <button class="add" data-act="addco">＋ 会社を追加</button>`;
 }
 function card(k,c){const L=K[k],t=tot(c),act=c.lines.filter(l=>n(l.amount)).length;
- return `<article class="co" data-id="${esc(c.id)}"><div class="h"><span class="nm">${esc(c.name||'（名前なし）')}${c.cat?`<span class="tag">${esc(c.cat==='相殺'?'相殺のみ':c.cat)}</span>`:''}</span><span class="amt num">${yen(c.cat==='相殺'?t.sales:t.net)}</span></div>
+ return `<article class="co" data-id="${esc(c.id)}"><div class="h"><span class="nm">${esc(c.name||'（名前なし）')}${c.cat?`<span class="tag">${esc(c.cat==='相殺'?'相殺のみ':c.cat)}</span>`:''}</span>${(c.memo||'').trim()?`<span class="cmemo">${esc(c.memo.trim())}</span>`:''}<span class="amt num">${yen(c.cat==='相殺'?t.sales:t.net)}</span></div>
  <div class="meta">${[c.terms,k==='ar'?c.bank:'',`現場 ${c.lines.length}件（今月 ${act}件）`].filter(Boolean).map(esc).join(' ・ ')}</div>
  <div class="tg"><button class="tog" data-tog="c1" aria-pressed="${!!c.c1}">${c.c1?'✓ '+L.c1+' '+L.c1on:L.c1+' まだ'}</button><button class="tog" data-tog="c2" aria-pressed="${!!c.c2}">${c.c2?'✓ '+L.c2+' '+L.c2on:L.c2+' まだ'}</button></div></article>`}
 
@@ -586,6 +588,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  else if(a==='edit'){S.open.mode='edit';drawSheet();$('#panel').scrollTop=0}
  else if(a==='view'){S.open.mode='view';drawSheet()}
  else if(a==='import')importSeed();
+ else if(a==='install'||a==='openapp')S.dt.install[a==='install'?'request':'open']().then(r=>{if(r==='installed'){S.inst=r;toast('アプリを入れています');if(!S.open)render()}else if(r==='failed'||r==='unavailable')toast(a==='install'?'アプリを入れられませんでした':'アプリを開けませんでした')}).catch(()=>toast(a==='install'?'アプリを入れられませんでした':'アプリを開けませんでした'));
  else if(a==='newmonth')newMonth();
  else if(a==='used'){S.annUsed=!S.annUsed;render()}
  else if(a==='addco'){const k=S.tab,id=uid(S.ym+'-'+k);const c={id,ym:S.ym,sort:Date.now(),name:'',terms:'',bank:'',cat:'',adj:0,c1:false,c2:false,memo:'',lines:[blank()]};S[k].set(id,c);saveCo(k,c,0);openCo(k,id,'edit')}
@@ -643,6 +646,15 @@ function refresh(){if(S.open&&S.open.k!=='ord'){if(!(document.activeElement&&doc
 async function offline(){if(S.db&&(S.ar.size||S.loaded.ar))return;S.local=true;setSync('off');
  try{const d=await getSeed();S.ym=d.ym;d.ar.forEach((c,i)=>S.ar.set('a'+i,{id:'a'+i,...c,ym:d.ym,sort:i}));d.ap.forEach((c,i)=>S.ap.set('p'+i,{id:'p'+i,...c,ym:d.ym,sort:i}));
   for(const k in d.annual){const t=d.annual[k];S.ann[k]={...t,rows:t.rows.map((r,i)=>({id:'r'+i,...r}))}}S.ord={rows:d.orders}}catch(_){}render()}
+/* ---------- desktop app: install button and icon ---------- */
+function appIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+ const g=x.createLinearGradient(0,0,256,256);g.addColorStop(0,'#3f7bff');g.addColorStop(1,'#1240e0');x.fillStyle=g;x.beginPath();x.roundRect(0,0,256,256,56);x.fill();
+ x.fillStyle='#fff';x.beginPath();x.roundRect(56,44,144,168,14);x.fill();x.fillStyle='#8fd6f2';x.beginPath();x.roundRect(56,44,144,42,[14,14,0,0]);x.fill();
+ x.fillStyle='#1240e0';for(const [y,w] of [[108,44],[138,58],[168,36]]){x.fillRect(74,y,40,10);x.fillRect(182-w,y,w,10)}
+ return c.toDataURL('image/png')}
+(async()=>{try{const d=await claude.use('desktop');if(!d)return;S.dt=d;
+ if(d.app&&d.app.dock)d.app.dock.setIcon(appIcon()).catch(()=>{});
+ if(!d.fs&&d.install){S.inst=await d.install.state();if(S.tab==='sum'&&!S.open)render()}}catch(_){}})();
 const timer=setTimeout(()=>{if(!S.loaded.ar){if(S.db)toast('データの読み込みに時間がかかっています');else offline()}},10000);
 render();
 (async()=>{let db=null;try{db=await claude.use('db')}catch(_){}
