@@ -120,6 +120,7 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 .ann th,.ann td{border-bottom:1px solid var(--line);padding:0;text-align:right;white-space:nowrap}
 .ann thead th{position:sticky;top:0;background:var(--zone);font-weight:500;padding:8px 10px;font-size:13px;z-index:1}
 .ann .nm{position:sticky;left:0;background:var(--card);text-align:left;z-index:1;max-width:11em;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line)}
+.ann:not(.led) :is(th,td):not(.nm,:last-child){border-right:1px solid var(--line)}
 .ann thead .nm{z-index:2;background:var(--zone)}
 .ann td button{display:block;width:100%;min-width:6.5em;height:44px;border:0;background:none;text-align:right;padding:0 10px}
 .ann .nm button{text-align:left;min-width:8em;max-width:11em;overflow:hidden;text-overflow:ellipsis}
@@ -128,7 +129,7 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 .ann td.tl{padding:0 10px;font-weight:600}
 .ann input{height:44px;margin:0;width:7.5em;text-align:right;border-color:var(--co2)}
 .ann .nm input{text-align:left;width:10em}
-.addrow{display:flex;gap:8px;margin-top:12px}.addrow input{margin:0}
+.addrow{display:flex;gap:8px;margin-top:12px}.addrow input{margin:0}.addrow button{flex:none;white-space:nowrap}
 .sitebtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 0;border:0;background:none;color:var(--co2);font-weight:500;text-align:left;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
 .led .nm .sitebtn{display:inline-flex;width:auto;min-width:9.5em;max-width:none;height:auto;padding:4px 0;overflow:visible}
 .sitebtn svg{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
