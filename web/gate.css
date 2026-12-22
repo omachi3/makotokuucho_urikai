@@ -1,6 +1,6 @@
 .locked>:not(#gate){display:none!important}
 #gate{min-height:100dvh;display:grid;place-items:center;padding:24px;visibility:hidden}#gate.on{visibility:visible}
-#gate form{width:min(100%,320px);display:grid;gap:12px}
-#gate img{border-radius:16px;justify-self:center}#gate h2{font-size:22px;text-align:center;margin:0 0 8px}
-#gate label{font-size:14px}#gate input{height:48px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);width:100%}
-#gate #gateBtn{min-height:48px}#gateMsg{margin:0;min-height:1.5em;font-size:14px;color:var(--warn);text-align:center}
+#gate form{width:min(100%,340px);display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--sh);padding:28px 24px 16px}
+#gate img{border-radius:20px;justify-self:center}#gate h2{font-size:22px;text-align:center;margin:0 0 8px}
+#gate label{font-size:14px}#gate input{height:48px;font-size:16px;border:1px solid var(--bd);border-radius:14px;padding:0 14px;background:var(--card);width:100%}
+#gate #gateBtn{min-height:48px;border-radius:24px}#gateMsg{margin:0;min-height:1.5em;font-size:14px;color:var(--warn);text-align:center}
