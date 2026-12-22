@@ -46,7 +46,7 @@ cd web-dist
 vercel deploy --prod
 ```
 
-台帳を見られるのは、Supabase の `private.members` に登録した利用者だけです。`seed.json` は `web-dist/` に入りません。
+台帳を見られるのは、Supabase の `private.members` に登録した利用者だけです。`role` が `admin` の利用者（`kanri@shinkucho.invalid`）はすべて変更でき、`staff` の利用者（`daicho@shinkucho.invalid`）は売掛の今月出来高だけを入力できます。`seed.json` は `web-dist/` に入りません。
 
 ## 注意
 

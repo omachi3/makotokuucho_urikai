@@ -1,12 +1,14 @@
 /* Stand-alone version: replaces the Claude artifact runtime (claude.use) with Supabase.
    index.html stays the single source of the screens; tools/build-web.js joins the two.
    The URL and publishable key below are public by design: access is controlled by
-   row level security, which only lets users listed in private.members in. */
+   row level security: private.members lists who may read, and only admins may write.
+   Staff can change one thing, this month's progress on receivables, via set_progress. */
 (() => {
 'use strict';
 const URL_ = 'https://xcysldulfzymproyfghp.supabase.co';
 const KEY = 'sb_publishable_dYXCujAJMiZCWSSnuAZ2Mw_BRv4sJvJ';
-const LOGIN = 'daicho@shinkucho.invalid'; // the one shared account; its password is the passphrase
+// two shared accounts, one per role; their passwords are the passphrases
+const LOGINS = ['daicho@shinkucho.invalid', 'kanri@shinkucho.invalid'];
 const BUCKET = 'files', SIGN_SEC = 7200, RESIGN_MS = 3600e3;
 const TYPES = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' };
 const sb = window.supabase.createClient(URL_, KEY);
@@ -88,6 +90,20 @@ function listen() {
 let first = null;
 const start = () => first || (first = later(async () => { await sync(); ready = true; listen(); }).then(() => { if (!ready) { first = null; throw fail('unavailable'); } }));
 
+// staff: send only the progress figures that differ from what the server holds
+async function setProgress(path, data) {
+  const old = (cache.get(path) || {}).data, lines = (data && data.lines) || [];
+  if (!path.startsWith('ar/') || !old || old.lines.length !== lines.length) throw fail('stale');
+  for (let i = 0; i < lines.length; i++) {
+    const cur = lines[i].cur ?? null;
+    if (cur === (old.lines[i].cur ?? null)) continue;
+    const { data: r, error } = await sb.rpc('set_progress', { p_path: path, p_line: i, p_site: lines[i].site || '', p_cur: cur });
+    if (error) { resync(); throw error; }
+    put(path, r.data, time(r.updated_at));
+  }
+  emit([path]);
+}
+
 const snap = d => ({ id: d.path.slice(d.path.indexOf('/') + 1), exists: !!d.data, data: () => d.data });
 const db = {
   collection: k => ({
@@ -103,6 +119,7 @@ const db = {
       start().then(() => { cb(snap(cache.has(path) ? change(path) : { path, data: null })); subs.push({ match, emit: l => cb(snap(l[0])) }); }).catch(e => onErr && onErr(e));
     },
     async set(data) {
+      if (role === 'staff') return setProgress(path, data);
       if (data && data.__del) return this.delete();
       const { data: r, error } = await sb.from('docs').upsert({ path, data }).select('updated_at').single();
       if (error) throw error.code === '42501' ? fail('invalid_argument', error.message) : error;
@@ -136,13 +153,14 @@ window.pickSeed = () => new Promise((ok, no) => {
 });
 
 /* ---------- passphrase screen ---------- */
-let running = false;
+let running = false, role = null;
 function run() {
   if (running) return; running = true;
   byId('gate').remove(); document.body.classList.remove('locked');
   const s = document.createElement('script'); s.src = 'app.js'; document.body.appendChild(s);
 }
-async function member() { const { data, error } = await sb.rpc('am_i_member'); if (error) throw error; return data === true; }
+async function member() { const { data, error } = await sb.rpc('my_role'); if (error) throw error; role = window.LEDGER_ROLE = data || null; return !!data; }
+window.switchLogin = () => sb.auth.signOut({ scope: 'local' }); // the page reloads on SIGNED_OUT
 function message(t) { byId('gateMsg').textContent = t; }
 async function enter() {
   if (await member()) return run();
@@ -155,7 +173,11 @@ byId('gateForm').addEventListener('submit', async e => {
   if (!pw.value) { pw.focus(); return; }
   b.disabled = true; message('');
   try {
-    const { error } = await sb.auth.signInWithPassword({ email: LOGIN, password: pw.value });
+    let error;
+    for (const email of LOGINS) {
+      ({ error } = await sb.auth.signInWithPassword({ email, password: pw.value }));
+      if (!error || error.code !== 'invalid_credentials') break;
+    }
     if (error) message(error.code === 'invalid_credentials' ? '合言葉が違います。' : error.status === 429 ? '何度も間違えたため、しばらく待ってからもう一度お試しください。' : 'つながりませんでした。通信を確認してください。');
     else { pw.value = ''; await enter(); }
   } catch (_) { message('つながりませんでした。通信を確認してください。'); }

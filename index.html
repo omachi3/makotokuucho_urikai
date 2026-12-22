@@ -188,7 +188,7 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 <div class="pv" id="pv" hidden><div class="ph"><button data-act="pvclose">‹ 閉じる</button><span class="t" id="pvT"></span><button data-act="pvzm" aria-label="縮小">－</button><button data-act="pvzp" aria-label="拡大">＋</button><a id="pvOpen" href="#" target="_blank" rel="noopener">別の画面で開く</a></div><div class="pvb" id="pvB"></div></div>
 <script>
 {
-const S={db:null,ar:new Map(),ap:new Map(),ann:{},ord:null,ym:null,tab:'sum',q:'',flt:'all',annT:'sales',annUsed:true,open:null,ro:false,loaded:{ar:false,ap:false,ann:false},local:false,edit:null};
+const S={staff:window.LEDGER_ROLE==='staff',db:null,ar:new Map(),ap:new Map(),ann:{},ord:null,ym:null,tab:'sum',q:'',flt:'all',annT:'sales',annUsed:true,open:null,ro:false,loaded:{ar:false,ap:false,ann:false},local:false,edit:null};
 const K={
  ar:{t:'売掛表',c2:'請求書',c2on:'送った',amt:'今月売上',net:'入金予定',contract:'受注金額',f2:'請求書 未送付'},
  ap:{t:'買掛表',c1:'請求書',c1on:'来た',amt:'支払合計',net:'振込金額',contract:'発注金額',f1:'請求書 未着'}};
@@ -262,7 +262,7 @@ function sumView(){
   <button data-go="ap" data-flt="net" aria-label="振込予定 合計 ${yen(furi)}。内訳を買掛表で見る"><div class="lab">振込予定 合計 ›</div><div class="val num">${yen(furi)}</div><div class="sub"><span>相殺の会社を除く</span><span></span></div></button>
  </div>
  <div class="two"><section><h3>チェック状況</h3><div class="chk">${ck('ar',ar,'c2','売掛表 請求書 送った')}${ck('ap',ap,'c1','買掛表 請求書 来た')}</div>
- ${isLast?`<h3>来月の準備</h3><p class="note">今月の会社と現場をコピーして${ymLab(nextYm(S.ym))}を作ります（今月出来高は「先月出来高」に移り、金額とチェックは空になります）。</p><button class="btn ghost" data-act="newmonth">${ymLab(nextYm(S.ym))}を作る</button>`:''}
+ ${isLast&&!S.staff?`<h3>来月の準備</h3><p class="note">今月の会社と現場をコピーして${ymLab(nextYm(S.ym))}を作ります（今月出来高は「先月出来高」に移り、金額とチェックは空になります）。</p><button class="btn ghost" data-act="newmonth">${ymLab(nextYm(S.ym))}を作る</button>`:''}
  ${S.inst==='available'||S.inst==='installed'?`<h3>パソコンのアプリ</h3><p class="note">${S.inst==='installed'?'このパソコンにはアプリが入っています。':'専用のウィンドウとアイコンで開けるようになります。データは今と同じものを使います。'}</p>${S.inst==='available'?'<button class="btn ghost" data-act="install">アプリとして入れる</button>':S.dt.install.open?'<button class="btn ghost" data-act="openapp">アプリを開く</button>':''}`:''}</section>
  <section><h3>月別の推移（税込）</h3>${trend()}</section></div>`;
 }
@@ -283,7 +283,7 @@ function listView(k){
  <button class="chip" data-flt="all" aria-pressed="${S.flt==='all'}">すべて</button>${k==='ap'?`<button class="chip" data-flt="c1" aria-pressed="${S.flt==='c1'}">${L.f1}</button>`:''}${k==='ar'?`<button class="chip" data-flt="c2" aria-pressed="${S.flt==='c2'}">${L.f2}</button>`:''}${S.flt==='amt'||S.flt==='net'?`<button class="chip" data-flt="${S.flt}" aria-pressed="true">${L[S.flt]}あり</button>`:''}</div>
  <div class="sum"><span>${L.amt} <b class="num">${yen(sales)}</b></span><span>${L.net} <b class="num">${yen(net)}</b></span><span>${list.length} / ${all.length} 社</span></div>
  ${S.flt==='amt'||S.flt==='net'?`<p class="note">${L[S.flt]}がある会社だけを、${L[S.flt]}（相殺を引${S.flt==='amt'?'く前':'いたあと'}）で表示しています。会社名を押すと現場ごとの金額が出ます。</p>`:''}<div class="list">${list.map(c=>card(k,c)).join('')||'<p class="note">該当する会社はありません。</p>'}</div>
- <button class="add" data-act="addco">＋ 会社を追加</button>`;
+ ${S.staff?'':'<button class="add" data-act="addco">＋ 会社を追加</button>'}`;
 }
 function card(k,c){const L=K[k],t=tot(c),act=c.lines.filter(l=>n(l.amount)).length;
  return `<article class="co" data-id="${esc(c.id)}"><div class="h"><span class="nm">${esc(c.name||'（名前なし）')}${c.cat?`<span class="tag">${esc(c.cat==='相殺'?'相殺のみ':c.cat)}</span>`:''}</span>${(c.memo||'').trim()?`<span class="cmemo">${esc(c.memo.trim())}</span>`:''}<span class="amt num">${yen(S.flt==='amt'||(c.cat==='相殺'&&S.flt!=='net')?t.sales:t.net)}</span></div>
@@ -295,7 +295,8 @@ function openCo(k,id,mode='view',li,from){S.open={k,id,mode,li,from};$('#sheet')
 function closeSheet(){closePv();S.open=null;$('#sheet').hidden=true;document.body.style.overflow='';render()}
 function drawSheet(){if(S.open&&S.open.k==='rq'){drawRq();return}const {k,id}=S.open,c=S[k].get(id);if(!c){closeSheet();return}const L=K[k];
  if(S.open.mode==='doc'){drawDoc(k,c,S.open.li);return}
- if(S.open.mode!=='edit'){drawView(k,c);return}
+ if(S.open.mode!=='edit'||(S.staff&&k!=='ar')){drawView(k,c);return}
+ if(S.staff){drawProg(c);return}
  const opt=(arr,v)=>arr.map(u=>`<option value="${esc(u)}"${u===(v||'')?' selected':''}>${esc(u||'—')}</option>`).join('');
  const nin=(f,v,i,lab,ph='')=>`<label>${lab}<input data-f="${f}"${i!=null?` data-i="${i}"`:''} inputmode="decimal" value="${esc(v==null?'':cm(v))}" placeholder="${ph}"></label>`;
  $('#panel').innerHTML=`<div class="ph"><button data-act="view">‹ 表にもどる</button><span class="t">${esc(c.name||'会社')}</span><button data-act="delco" aria-label="この会社を削除">削除</button></div>
@@ -324,6 +325,12 @@ function drawSheet(){if(S.open&&S.open.k==='rq'){drawRq();return}const {k,id}=S.
  <button class="add" data-act="addln">＋ 現場を追加</button></div>`;
  upTot();
 }
+/* 社員用：売掛の今月出来高だけを入力する画面 */
+function drawProg(c){const u=l=>l.unit2==='式'?'式':'％';
+ $('#panel').innerHTML=`<div class="ph"><button data-act="view">‹ 表にもどる</button><span class="t">${esc(c.name||'会社')}</span><span></span></div>
+ <div class="pb"><p class="note" style="margin:0">${ymLab(c.ym)} ${K.ar.t}</p><h2>今月出来高の入力</h2><p class="note">入力すると自動で保存されます。金額は管理者が入れます。</p>
+ ${c.lines.map((l,i)=>`<div class="ln"><b>${esc(l.site||'（名前なし）')}</b><div class="f" style="margin-top:8px"><div class="fl">先月出来高<div class="num" style="font-size:16px;line-height:44px;color:var(--ink)">${l.prev==null?'—':cm(l.prev)+u(l)}</div></div>
+  <label>今月出来高 ${u(l)}<input data-f="cur" data-i="${i}" inputmode="decimal" value="${esc(l.cur==null?'':cm(l.cur))}"></label></div></div>`).join('')}</div>`}
 function drawView(k,c){const L=K[k],t=tot(c);
  const pct=(v,l)=>v==null?'':cm(v)+(l.unit2==='式'?'式':'%');
  const ctr=l=>{const v=pnum(l.contract);return l.contract===''||l.contract==null?'':v==null?esc(l.contract):cm(v)+(l.unit==='万'?'万':'')};
@@ -338,22 +345,22 @@ function drawView(k,c){const L=K[k],t=tot(c);
  const adjRow=n(c.adj)?`<tr><td class="nm">会社単位の相殺</td>${(k==='ap'?['','','','',cm(c.adj),'',cm(-c.adj)]:['','','','','',cm(c.adj),cm(-c.adj),'']).map(x=>`<td class="num">${x}</td>`).join('')}</tr>`:'';
  const others=[...S[k].values()].filter(x=>x.name===c.name).sort((a,b)=>a.ym<b.ym?-1:1);
  const st=(f,on,lab)=>`<button class="tog" data-tog="${f}" aria-pressed="${!!c[f]}">${c[f]?'✓ '+lab+' '+on:lab+' まだ'}</button>`;
- $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 一覧</button><span class="t">${esc(c.name||'会社')}</span><button data-act="edit">編集する</button></div>
+ $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 一覧</button><span class="t">${esc(c.name||'会社')}</span>${S.staff?(k==='ar'&&c.lines.length?'<button data-act="edit">出来高を入力</button>':'<span></span>'):'<button data-act="edit">編集する</button>'}</div>
  <div class="pb"><div class="vh"><div><p class="note" style="margin:0">${ymLab(c.ym)} ${L.t}</p><h2>${esc(c.name||'（名前なし）')}</h2></div>
- <div class="vm"><textarea data-f="memo" rows="2" placeholder="メモを入力" aria-label="${esc(c.name||'会社')}のメモ"${S.ro?' readonly':''}>${esc(c.memo)}</textarea></div></div>
+ <div class="vm"><textarea data-f="memo" rows="2" placeholder="${S.staff?'メモはありません':'メモを入力'}" aria-label="${esc(c.name||'会社')}のメモ"${S.ro||S.staff?' readonly':''}>${esc(c.memo)}</textarea></div></div>
  <p class="note">${[c.terms,k==='ar'?c.bank:'',c.cat==='相殺'?'相殺のみ（'+L.net+'に含めない）':c.cat].filter(Boolean).map(esc).join(' ・ ')||'締め・支払条件は未入力'}</p>
  <div style="display:flex;gap:8px;margin:10px 0">${k==='ap'?st('c1',L.c1on,L.c1):''}${k==='ar'?st('c2',L.c2on,L.c2):''}</div>
  <div class="tot"><div><span>${L.amt}</span><b class="num">${yen(t.sales)}</b></div><div><span>相殺</span><b class="num">${yen(t.off)}</b></div><div><span>${L.net}</span><b class="num">${yen(t.net)}</b></div></div>
  ${c.lines.length?`<div class="scroll"><table class="ann led"><thead><tr>${head.map((h,j)=>`<th class="${j?'':'nm'}">${h}</th>`).join('')}</tr></thead>
  <tbody>${c.lines.map(row).join('')}${adjRow}</tbody><tfoot><tr><td class="nm">計</td>${foot.map((x,j)=>`<td class="num">${x}</td>`).join('')}</tr></tfoot></table></div>
- <p class="note">表が画面に収まらないときは横にスクロールできます。金額は税込・円。</p>`:'<p class="empty">現場がまだありません。「編集する」から追加できます。</p>'}
+ <p class="note">表が画面に収まらないときは横にスクロールできます。金額は税込・円。</p>`:'<p class="empty">現場がまだありません。'+(S.staff?'':'「編集する」から追加できます。')+'</p>'}
  ${others.length>1?`<h3>ほかの月の${esc(c.name)}</h3><div class="mos">${others.map(o=>`<button class="chip" data-mo="${esc(o.id)}" aria-pressed="${o.id===c.id}">${ymLab(o.ym)} <span class="num">${yen(tot(o).net)}</span></button>`).join('')}</div>`:''}
  </div>`}
 /* 注文書・請書：現場ごとに1つの枠へ何件でも添付（ファイルは assets、行の docs に id を保存）。
    docs のキーは 'both'（最初の1件）、'order' / 'uke'（以前の別々の枠）、'x…'（追加分）。どれも同じ一覧に出す */
 const DOC='注文書・請書',DKL={order:'注文書',uke:'請書'};
 const fsz=b=>b>=1048576?(b/1048576).toFixed(1)+'MB':Math.max(1,Math.round(b/1024))+'KB';
-const canUp=()=>!!S.as&&!S.local&&!S.ro;
+const canUp=()=>!!S.as&&!S.local&&!S.ro&&!S.staff;
 const docList=l=>Object.entries(l.docs||{}).filter(([,d])=>d&&d.id).sort((a,b)=>String(a[1].at||'').localeCompare(String(b[1].at||'')));
 function docBox(l){const list=docList(l),up=canUp(),dis=S.upl?' disabled':'';
  const item=([f,d])=>{const u='/_blob/'+encodeURIComponent(d.id),meta=[DKL[f]?'以前の「'+DKL[f]+'」枠':'',d.at?new Date(d.at).toLocaleDateString('ja-JP'):'',d.size?fsz(d.size):''].filter(Boolean).join(' ・ ');
@@ -541,11 +548,11 @@ function annView(){const t=S.ann[S.annT];const q=S.q.trim();
  const colT=t.months.map((_,j)=>t.rows.reduce((a,r)=>a+n(r.v[j]),0)),all=colT.reduce((a,b)=>a+b,0);
  return `<h2>${ANN[S.annT]}（年間・税込）</h2><div class="tools">${seg}</div>
  <div class="tools"><input type="search" id="q" placeholder="名前でさがす" value="${esc(S.q)}" aria-label="検索"><button class="chip" data-act="used" aria-pressed="${S.annUsed}">金額のある行だけ</button></div>
- <p class="note">数字をタップすると入力できます。${ci>=0?`色のついた列が${curLab}です。`:''}${rows.length} / ${t.rows.length} 行</p>
+ <p class="note">${S.staff?'':'数字をタップすると入力できます。'}${ci>=0?`色のついた列が${curLab}です。`:''}${rows.length} / ${t.rows.length} 行</p>
  <div class="scroll"><table class="ann"><thead><tr><th class="nm">${S.annT==='material'?'現場':'会社'}</th>${t.months.map((m,j)=>`<th class="${j===ci?'cur':''}">${esc(m)}</th>`).join('')}<th>合計</th></tr></thead>
  <tbody>${rows.map(({r,i})=>`<tr><td class="nm"><button data-cell="${i}:name">${esc(r.name||'（名前なし）')}</button></td>${t.months.map((_,j)=>`<td class="${j===ci?'cur':''}"><button class="num" data-cell="${i}:${j}">${cm(r.v[j])}</button></td>`).join('')}<td class="tl num">${cm(r.v.reduce((a,b)=>a+n(b),0))}</td></tr>`).join('')}</tbody>
  <tfoot><tr><td class="nm">合計</td>${colT.map((v,j)=>`<td class="num${j===ci?' cur':''}">${cm(v)}</td>`).join('')}<td class="num">${cm(all)}</td></tr></tfoot></table></div>
- <div class="addrow"><input id="newRow" placeholder="${S.annT==='material'?'現場名':'会社名'}を追加"><button class="btn" data-act="addrow">追加</button></div>`}
+ ${S.staff?'':`<div class="addrow"><input id="newRow" placeholder="${S.annT==='material'?'現場名':'会社名'}を追加"><button class="btn" data-act="addrow">追加</button></div>`}`}
 function editCell(btn){const [i,j]=btn.dataset.cell.split(':'),t=S.ann[S.annT],r=t.rows[+i];const isName=j==='name';
  const td=btn.parentElement;td.innerHTML=`<input ${isName?'':'inputmode="decimal" class="num"'} value="${esc(isName?r.name:(r.v[+j]==null?'':r.v[+j]))}">`;
  const inp=td.firstChild;inp.focus();inp.select();let done=false;
@@ -562,10 +569,10 @@ function ordView(){const rows=(S.ord&&S.ord.rows)||[],q=S.q.trim();const list=ro
  <div class="sum"><span>契約金額 合計 <b class="num">${yen(rows.reduce((a,r)=>a+n(r.amount),0))}</b></span><span>${rows.length} 件</span></div>
  <div class="list">${list.map(({r,i})=>`<article class="od" data-ord="${i}"><div class="co" style="border:0;padding:0"><div class="h"><span class="nm">${esc(r.prop||r.work||'（物件名なし）')}</span><span class="amt num">${r.amount!=null?yen(r.amount):''}</span></div>
  <div class="meta">${[r.gen,r.sub,r.work,r.term].filter(Boolean).map(esc).join(' ・ ')}</div></div></article>`).join('')||'<p class="note">まだ受注がありません。</p>'}</div>
- <button class="add" data-act="addord">＋ 受注を追加</button>`}
+ ${S.staff?'':'<button class="add" data-act="addord">＋ 受注を追加</button>'}`}
 function openOrd(i){S.open={k:'ord',i};$('#sheet').hidden=false;document.body.style.overflow='hidden';const r=S.ord.rows[i];
- $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 戻る</button><span class="t">受注</span><button data-act="delord">削除</button></div><div class="pb"><div class="f">
- ${OF.map(([f,l])=>`<label class="${f==='note'||f==='prop'||f==='work'?'w':''}">${l}<input data-o="${f}" ${f==='amount'?'inputmode="decimal"':''} value="${esc(f==='amount'?cm(r[f]):r[f])}"></label>`).join('')}</div></div>`}
+ $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 戻る</button><span class="t">受注</span>${S.staff?'<span></span>':'<button data-act="delord">削除</button>'}</div><div class="pb"><div class="f">
+ ${OF.map(([f,l])=>`<label class="${f==='note'||f==='prop'||f==='work'?'w':''}">${l}<input data-o="${f}" ${S.staff?'readonly ':''}${f==='amount'?'inputmode="decimal"':''} value="${esc(f==='amount'?cm(r[f]):r[f])}"></label>`).join('')}</div></div>`}
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{const b=e.target.closest('button,article');if(!b)return;
@@ -573,6 +580,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  if(b.dataset.go){S.tab=b.dataset.go;S.flt=b.dataset.flt;S.q='';location.hash=S.tab;render();scrollTo(0,0);return}
  if(b.dataset.flt&&b.classList.contains('chip')){S.flt=b.dataset.flt;render();return}
  if(b.dataset.annt){S.annT=b.dataset.annt;S.q='';render();return}
+ if(S.staff&&(b.dataset.tog||b.dataset.cell)){toast('変更できるのは管理者だけです');return}
  if(b.dataset.cell){editCell(b);return}
  if(b.dataset.tog){const k=S.open&&S.open.k!=='ord'?S.open.k:S.tab;const id=S.open&&S.open.k!=='ord'?S.open.id:b.closest('.co').dataset.id;const c=S[k].get(id);if(!c)return;
   c[b.dataset.tog]=!c[b.dataset.tog];saveCo(k,c,0);if(S.open){const y=$('#panel').scrollTop;drawSheet();$('#panel').scrollTop=y}else render();return}
