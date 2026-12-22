@@ -137,6 +137,7 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 .led tbody tr:nth-child(even) td{background:var(--zone)}.led tbody tr:nth-child(even) td.nm{background:var(--zone)}
 .led tfoot td{font-weight:700}.led .em{color:var(--co2);font-weight:600}
 .vh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:6px}.vh h2{margin:0}
+.vm{flex:1 1 220px;max-width:460px}.vm textarea{display:block;width:100%;min-height:58px;max-height:200px;field-sizing:content;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);font-size:16px;line-height:1.4;resize:vertical}
 .mos{display:flex;gap:8px;flex-wrap:wrap}.mos button{height:40px}
 .od{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
 .empty{background:var(--zone);border-radius:12px;padding:22px;text-align:center}
@@ -325,14 +326,14 @@ function drawView(k,c){const L=K[k],t=tot(c);
  const others=[...S[k].values()].filter(x=>x.name===c.name).sort((a,b)=>a.ym<b.ym?-1:1);
  const st=(f,on,lab)=>`<button class="tog" data-tog="${f}" aria-pressed="${!!c[f]}">${c[f]?'✓ '+lab+' '+on:lab+' まだ'}</button>`;
  $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 一覧</button><span class="t">${esc(c.name||'会社')}</span><button data-act="edit">編集する</button></div>
- <div class="pb"><div class="vh"><div><p class="note" style="margin:0">${ymLab(c.ym)} ${L.t}</p><h2>${esc(c.name||'（名前なし）')}</h2></div></div>
+ <div class="pb"><div class="vh"><div><p class="note" style="margin:0">${ymLab(c.ym)} ${L.t}</p><h2>${esc(c.name||'（名前なし）')}</h2></div>
+ <div class="vm"><textarea data-f="memo" rows="2" placeholder="メモを入力" aria-label="${esc(c.name||'会社')}のメモ"${S.ro?' readonly':''}>${esc(c.memo)}</textarea></div></div>
  <p class="note">${[c.terms,k==='ar'?c.bank:'',c.cat==='相殺'?'相殺のみ（'+L.net+'に含めない）':c.cat].filter(Boolean).map(esc).join(' ・ ')||'締め・支払条件は未入力'}</p>
  <div style="display:flex;gap:8px;margin:10px 0">${st('c1',L.c1on,L.c1)}${st('c2',L.c2on,L.c2)}</div>
  <div class="tot"><div><span>${L.amt}</span><b class="num">${yen(t.sales)}</b></div><div><span>相殺</span><b class="num">${yen(t.off)}</b></div><div><span>${L.net}</span><b class="num">${yen(t.net)}</b></div></div>
  ${c.lines.length?`<div class="scroll"><table class="ann led"><thead><tr>${head.map((h,j)=>`<th class="${j?'':'nm'}">${h}</th>`).join('')}</tr></thead>
  <tbody>${c.lines.map(row).join('')}${adjRow}</tbody><tfoot><tr><td class="nm">計</td>${foot.map((x,j)=>`<td class="num">${x}</td>`).join('')}</tr></tfoot></table></div>
  <p class="note">表が画面に収まらないときは横にスクロールできます。金額は税込・円。</p>`:'<p class="empty">現場がまだありません。「編集する」から追加できます。</p>'}
- ${c.memo?`<h3>メモ</h3><p>${esc(c.memo)}</p>`:''}
  ${others.length>1?`<h3>ほかの月の${esc(c.name)}</h3><div class="mos">${others.map(o=>`<button class="chip" data-mo="${esc(o.id)}" aria-pressed="${o.id===c.id}">${ymLab(o.ym)} <span class="num">${yen(tot(o).net)}</span></button>`).join('')}</div>`:''}
  </div>`}
 /* 注文書・請書：現場ごとに1つの枠へ何件でも添付（ファイルは assets、行の docs に id を保存）。
@@ -516,7 +517,7 @@ function onEdit(e){const el=e.target,f=el.dataset.f;if(!f||!S.open)return;const 
  const val=NUMF.includes(f)?pnum(el.value):el.value;
  if(el.dataset.i!=null)c.lines[+el.dataset.i][f]=val;else c[f]=f==='adj'?n(val):val;
  if(f==='name')$('#panel .ph .t').textContent=c.name||'会社';
- upTot();saveCo(S.open.k,c,el.tagName==='SELECT'?0:700)}
+ if($('#tot'))upTot();saveCo(S.open.k,c,el.tagName==='SELECT'?0:700)}
 
 /* ---------- annual tables ---------- */
 function annView(){const t=S.ann[S.annT];const q=S.q.trim();
