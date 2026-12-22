@@ -16,7 +16,6 @@ swap("let seedP=null;const getSeed=()=>seedP||(seedP=fetch('seed.json').then(r=>
 swap(' try{const d=await getSeed();const jobs=[];', ' try{const d=await pickSeed();const jobs=[];');
 swap('保存先につながっていません。Excelの11月分を表示しています（入力しても保存されません）。', '保存先につながっていません。通信を確認して、開き直してください。');
 swap('の内容を取り込みます。</p>', 'の内容（seed.json）を取り込みます。</p>');
-swap("${S.inst==='available'||", "<h3>ログイン</h3><button class=\"btn ghost\" data-act=\"logout\">ログアウト</button>\n ${S.inst==='available'||");
 
 // page: app code moves to app.js, loaded only after the passphrase is accepted
 const a = s.lastIndexOf('<script>'), b = s.lastIndexOf('</script>');

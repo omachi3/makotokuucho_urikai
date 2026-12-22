@@ -161,10 +161,6 @@ byId('gateForm').addEventListener('submit', async e => {
   } catch (_) { message('つながりませんでした。通信を確認してください。'); }
   b.disabled = false;
 });
-document.addEventListener('click', async e => {
-  if (!e.target.closest || !e.target.closest('[data-act=logout]')) return;
-  await sb.auth.signOut({ scope: 'local' }); location.reload();
-});
 sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && running) location.reload(); });
 sb.auth.getSession().then(async ({ data }) => {
   if (data.session) await enter();
