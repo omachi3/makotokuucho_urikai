@@ -43,7 +43,7 @@ h3{font-size:17px;margin:26px 0 10px}
 .banner{background:var(--zone);border-left:4px solid var(--co2);padding:10px 14px;margin:0 0 16px;font-size:14px}
 .banner.err{border-color:var(--warn)}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
-.kpi>div{background:var(--card);padding:14px 16px}
+.kpi>div,.kpi>button{background:var(--card);padding:14px 16px}.kpi>button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;border:0;text-align:left;align-self:stretch}.kpi>button:hover .lab{text-decoration:underline}
 .kpi .lab{font-size:13px;color:var(--mute)}
 .kpi .val{font-size:clamp(24px,5vw,32px);font-weight:600;line-height:1.2;margin:2px 0}
 .kpi .sub{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px}
@@ -245,10 +245,10 @@ function sumView(){
  const ms=months(),isLast=S.ym===ms[ms.length-1];
  return `<h2>${ymLab(S.ym)}のまとめ</h2>
  <div class="kpi">
-  <div class="hero"><div class="lab">今月売上 合計</div><div class="val num">${yen(sales)}</div><div class="sub"><span>売上 − 支払（目安）</span><span class="num">${yen(sales-pay)}</span></div></div>
-  <div><div class="lab">入金予定 合計</div><div class="val num">${yen(nyu)}</div>${Object.entries(bank).filter(([k,v])=>v||k!=='未設定').map(([k,v])=>`<div class="sub"><span>うち ${esc(k)}</span><span class="num">${yen(v)}</span></div>`).join('')}</div>
-  <div><div class="lab">支払 合計（相殺・材料費含む）</div><div class="val num">${yen(pay)}</div><div class="sub"><span>うち 材料代</span><span class="num">${yen(mat)}</span></div><div class="sub"><span>うち 相殺</span><span class="num">${yen(sou)}</span></div></div>
-  <div><div class="lab">振込予定 合計</div><div class="val num">${yen(furi)}</div><div class="sub"><span>相殺の会社を除く</span><span></span></div></div>
+  <button class="hero" data-go="ar" data-flt="amt" aria-label="今月売上 合計 ${yen(sales)}。内訳を売掛表で見る"><div class="lab">今月売上 合計 ›</div><div class="val num">${yen(sales)}</div><div class="sub"><span>売上 − 支払（目安）</span><span class="num">${yen(sales-pay)}</span></div></button>
+  <button data-go="ar" data-flt="net" aria-label="入金予定 合計 ${yen(nyu)}。内訳を売掛表で見る"><div class="lab">入金予定 合計 ›</div><div class="val num">${yen(nyu)}</div>${Object.entries(bank).filter(([k,v])=>v||k!=='未設定').map(([k,v])=>`<div class="sub"><span>うち ${esc(k)}</span><span class="num">${yen(v)}</span></div>`).join('')}</button>
+  <button data-go="ap" data-flt="amt" aria-label="支払 合計（相殺・材料費含む） ${yen(pay)}。内訳を買掛表で見る"><div class="lab">支払 合計（相殺・材料費含む） ›</div><div class="val num">${yen(pay)}</div><div class="sub"><span>うち 材料代</span><span class="num">${yen(mat)}</span></div><div class="sub"><span>うち 相殺</span><span class="num">${yen(sou)}</span></div></button>
+  <button data-go="ap" data-flt="net" aria-label="振込予定 合計 ${yen(furi)}。内訳を買掛表で見る"><div class="lab">振込予定 合計 ›</div><div class="val num">${yen(furi)}</div><div class="sub"><span>相殺の会社を除く</span><span></span></div></button>
  </div>
  <div class="two"><section><h3>チェック状況</h3><div class="chk">${ck('ar',ar,'c1','売掛表 確認済')}${ck('ar',ar,'c2','売掛表 請求書 送った')}${ck('ap',ap,'c1','買掛表 請求書 来た')}${ck('ap',ap,'c2','買掛表 確認済')}</div>
  ${isLast?`<h3>来月の準備</h3><p class="note">今月の会社と現場をコピーして${ymLab(nextYm(S.ym))}を作ります（今月出来高は「先月出来高」に移り、金額とチェックは空になります）。</p><button class="btn ghost" data-act="newmonth">${ymLab(nextYm(S.ym))}を作る</button>`:''}
@@ -265,17 +265,17 @@ function trend(){
 }
 function listView(k){
  const L=K[k],all=cos(k),q=S.q.trim();
- const list=all.filter(c=>(!q||(c.name+c.lines.map(l=>l.site).join(' ')).includes(q))&&(S.flt==='all'||(S.flt==='c1'?!c.c1:S.flt==='c2'?!c.c2:true)));
+ const list=all.filter(c=>(!q||(c.name+c.lines.map(l=>l.site).join(' ')).includes(q))&&(S.flt==='all'||(S.flt==='c1'?!c.c1:S.flt==='c2'?!c.c2:S.flt==='amt'?tot(c).sales:S.flt==='net'?tot(c).net:true)));
  const T=all.map(tot),sales=T.reduce((t,x)=>t+x.sales,0),net=T.reduce((t,x)=>t+x.net,0);
  return `<h2>${ymLab(S.ym)} ${L.t}</h2>
  <div class="tools"><input type="search" id="q" placeholder="会社名・現場名でさがす" value="${esc(S.q)}" aria-label="検索">
- <button class="chip" data-flt="all" aria-pressed="${S.flt==='all'}">すべて</button><button class="chip" data-flt="c1" aria-pressed="${S.flt==='c1'}">${L.f1}</button><button class="chip" data-flt="c2" aria-pressed="${S.flt==='c2'}">${L.f2}</button></div>
+ <button class="chip" data-flt="all" aria-pressed="${S.flt==='all'}">すべて</button><button class="chip" data-flt="c1" aria-pressed="${S.flt==='c1'}">${L.f1}</button><button class="chip" data-flt="c2" aria-pressed="${S.flt==='c2'}">${L.f2}</button>${S.flt==='amt'||S.flt==='net'?`<button class="chip" data-flt="${S.flt}" aria-pressed="true">${L[S.flt]}あり</button>`:''}</div>
  <div class="sum"><span>${L.amt} <b class="num">${yen(sales)}</b></span><span>${L.net} <b class="num">${yen(net)}</b></span><span>${list.length} / ${all.length} 社</span></div>
- <div class="list">${list.map(c=>card(k,c)).join('')||'<p class="note">該当する会社はありません。</p>'}</div>
+ ${S.flt==='amt'||S.flt==='net'?`<p class="note">${L[S.flt]}がある会社だけを、${L[S.flt]}（相殺を引${S.flt==='amt'?'く前':'いたあと'}）で表示しています。会社名を押すと現場ごとの金額が出ます。</p>`:''}<div class="list">${list.map(c=>card(k,c)).join('')||'<p class="note">該当する会社はありません。</p>'}</div>
  <button class="add" data-act="addco">＋ 会社を追加</button>`;
 }
 function card(k,c){const L=K[k],t=tot(c),act=c.lines.filter(l=>n(l.amount)).length;
- return `<article class="co" data-id="${esc(c.id)}"><div class="h"><span class="nm">${esc(c.name||'（名前なし）')}${c.cat?`<span class="tag">${esc(c.cat==='相殺'?'相殺のみ':c.cat)}</span>`:''}</span>${(c.memo||'').trim()?`<span class="cmemo">${esc(c.memo.trim())}</span>`:''}<span class="amt num">${yen(c.cat==='相殺'?t.sales:t.net)}</span></div>
+ return `<article class="co" data-id="${esc(c.id)}"><div class="h"><span class="nm">${esc(c.name||'（名前なし）')}${c.cat?`<span class="tag">${esc(c.cat==='相殺'?'相殺のみ':c.cat)}</span>`:''}</span>${(c.memo||'').trim()?`<span class="cmemo">${esc(c.memo.trim())}</span>`:''}<span class="amt num">${yen(S.flt==='amt'||(c.cat==='相殺'&&S.flt!=='net')?t.sales:t.net)}</span></div>
  <div class="meta">${[c.terms,k==='ar'?c.bank:'',`現場 ${c.lines.length}件（今月 ${act}件）`].filter(Boolean).map(esc).join(' ・ ')}</div>
  <div class="tg"><button class="tog" data-tog="c1" aria-pressed="${!!c.c1}">${c.c1?'✓ '+L.c1+' '+L.c1on:L.c1+' まだ'}</button><button class="tog" data-tog="c2" aria-pressed="${!!c.c2}">${c.c2?'✓ '+L.c2+' '+L.c2on:L.c2+' まだ'}</button></div></article>`}
 
@@ -559,7 +559,7 @@ function openOrd(i){S.open={k:'ord',i};$('#sheet').hidden=false;document.body.st
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{const b=e.target.closest('button,article');if(!b)return;
  if(b.closest('#tabs')){S.tab=b.dataset.t;S.q='';S.flt='all';location.hash=S.tab;render();scrollTo(0,0);return}
- if(b.dataset.go){S.tab=b.dataset.go;S.flt=b.dataset.flt;S.q='';location.hash=S.tab;render();return}
+ if(b.dataset.go){S.tab=b.dataset.go;S.flt=b.dataset.flt;S.q='';location.hash=S.tab;render();scrollTo(0,0);return}
  if(b.dataset.flt&&b.classList.contains('chip')){S.flt=b.dataset.flt;render();return}
  if(b.dataset.annt){S.annT=b.dataset.annt;S.q='';render();return}
  if(b.dataset.cell){editCell(b);return}
