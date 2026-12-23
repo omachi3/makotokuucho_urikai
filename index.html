@@ -146,6 +146,9 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 .kv{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:0;font-size:15px}.kv dt{color:var(--mute)}.kv dd{margin:0}
 .led td{padding:10px;text-align:right;white-space:nowrap}.led tbody td.nm{padding:6px 10px}.led td.nm,.led th.nm{white-space:normal;min-width:8em;max-width:12em}
 .led tbody tr:nth-child(even) td{background:var(--zone)}.led tbody tr:nth-child(even) td.nm{background:var(--zone)}
+.led .nm .inv{display:block;width:auto;max-width:none;height:36px;margin:6px 0 2px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:13px;font-weight:500;white-space:nowrap;text-align:center}
+.led .nm .inv[aria-pressed=true]{background:var(--dn);border-color:var(--dk);color:var(--dk);font-weight:700}
+:is(.tog,.led .nm .inv).none{background:transparent;border:1.5px dashed var(--mute);color:var(--mute)}
 .led tfoot td{font-weight:700}.led .em{color:var(--co2);font-weight:600}
 .vh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:6px}.vh h2{margin:0}
 .vm{flex:1 1 220px;max-width:460px}.vm textarea{display:block;width:100%;min-height:58px;max-height:200px;field-sizing:content;border:1px solid var(--bd);border-radius:14px;padding:8px 10px;background:var(--card);font-size:16px;line-height:1.4;resize:vertical}
@@ -190,8 +193,8 @@ table.ann{border-collapse:separate;border-spacing:0;font-size:14px;min-width:100
 {
 const S={staff:window.LEDGER_ROLE==='staff',db:null,ar:new Map(),ap:new Map(),ann:{},ord:null,ym:null,tab:'sum',q:'',flt:'all',annT:'sales',annUsed:true,open:null,ro:false,loaded:{ar:false,ap:false,ann:false},local:false,edit:null};
 const K={
- ar:{t:'売掛表',c2:'請求書',c2on:'送った',amt:'今月売上',net:'入金予定',contract:'受注金額',f2:'請求書 未送付'},
- ap:{t:'買掛表',c1:'請求書',c1on:'来た',amt:'支払合計',net:'振込金額',contract:'発注金額',f1:'請求書 未着'}};
+ ar:{t:'売掛表',on:'請求済',off:'未請求',part:(a,b)=>`請求済 ${a} / ${b} 現場`,amt:'今月売上',net:'入金予定',contract:'受注金額',f2:'未請求'},
+ ap:{t:'買掛表',on:'請求書 受取済',off:'請求書 未着',part:(a,b)=>`請求書 受取済 ${a} / ${b} 現場`,amt:'支払合計',net:'振込金額',contract:'発注金額',f1:'請求書 未着'}};
 const ANN={sales:'売上管理',purchase:'仕入管理',material:'タクム部材材料代'};
 const UNITS=['万','人工','日','時間','式',''];
 const $=s=>document.querySelector(s);
@@ -251,8 +254,7 @@ function sumView(){
  const pay=P.reduce((t,x)=>t+x.sales,0),furi=P.reduce((t,x)=>t+x.net,0);
  const mat=ap.filter(c=>c.cat==='材料').reduce((t,c)=>t+tot(c).sales,0),sou=ap.filter(c=>c.cat==='相殺').reduce((t,c)=>t+tot(c).sales,0);
  const bank={};ar.forEach((c,i)=>{const k=bankKey(c.bank);bank[k]=(bank[k]||0)+A[i].net});
- const cnt=(l,f)=>l.filter(c=>c[f]).length;
- const ck=(k,l,f,lab)=>{const d=cnt(l,f),p=l.length?d/l.length*100:0;return `<button data-go="${k}" data-flt="${f}"><div class="row"><span>${lab}</span><b class="num">${d} / ${l.length} 社</b></div><div class="bar"><i style="width:${p}%"></i></div></button>`};
+ const ck=(k,l,f,lab)=>{const st=l.map(c=>invSt(k,c)).filter(x=>!x.none),d=st.filter(x=>x.done).length,p=st.length?d/st.length*100:0;return `<button data-go="${k}" data-flt="${f}"><div class="row"><span>${lab}</span><b class="num">${d} / ${st.length} 社</b></div><div class="bar"><i style="width:${p}%"></i></div></button>`};
  const ms=months(),isLast=S.ym===ms[ms.length-1];
  return `<h2>${ymLab(S.ym)}のまとめ</h2>
  <div class="kpi">
@@ -261,7 +263,7 @@ function sumView(){
   <button data-go="ap" data-flt="amt" aria-label="支払 合計（相殺・材料費含む） ${yen(pay)}。内訳を買掛表で見る"><div class="lab">支払 合計（相殺・材料費含む） ›</div><div class="val num">${yen(pay)}</div><div class="sub"><span>うち 材料代</span><span class="num">${yen(mat)}</span></div><div class="sub"><span>うち 相殺</span><span class="num">${yen(sou)}</span></div></button>
   <button data-go="ap" data-flt="net" aria-label="振込予定 合計 ${yen(furi)}。内訳を買掛表で見る"><div class="lab">振込予定 合計 ›</div><div class="val num">${yen(furi)}</div><div class="sub"><span>相殺の会社を除く</span><span></span></div></button>
  </div>
- <div class="two"><section><h3>チェック状況</h3><div class="chk">${ck('ar',ar,'c2','売掛表 請求書 送った')}${ck('ap',ap,'c1','買掛表 請求書 来た')}</div>
+ <div class="two"><section><h3>チェック状況</h3><div class="chk">${ck('ar',ar,'c2','売掛表 請求済')}${ck('ap',ap,'c1','買掛表 請求書 受取済')}</div>
  ${isLast&&!S.staff?`<h3>来月の準備</h3><p class="note">今月の会社と現場をコピーして${ymLab(nextYm(S.ym))}を作ります（今月出来高は「先月出来高」に移り、金額とチェックは空になります）。</p><button class="btn ghost" data-act="newmonth">${ymLab(nextYm(S.ym))}を作る</button>`:''}
  ${S.inst==='available'||S.inst==='installed'?`<h3>パソコンのアプリ</h3><p class="note">${S.inst==='installed'?'このパソコンにはアプリが入っています。':'専用のウィンドウとアイコンで開けるようになります。データは今と同じものを使います。'}</p>${S.inst==='available'?'<button class="btn ghost" data-act="install">アプリとして入れる</button>':S.dt.install.open?'<button class="btn ghost" data-act="openapp">アプリを開く</button>':''}`:''}</section>
  <section><h3>月別の推移（税込）</h3>${trend()}</section></div>`;
@@ -276,7 +278,7 @@ function trend(){
 }
 function listView(k){
  const L=K[k],all=cos(k),q=S.q.trim();
- const list=all.filter(c=>(!q||(c.name+c.lines.map(l=>l.site).join(' ')).includes(q))&&(S.flt==='all'||(S.flt==='c1'?!c.c1:S.flt==='c2'?!c.c2:S.flt==='amt'?tot(c).sales:S.flt==='net'?tot(c).net:true)));
+ const list=all.filter(c=>(!q||(c.name+c.lines.map(l=>l.site).join(' ')).includes(q))&&(S.flt==='all'||(S.flt==='c1'||S.flt==='c2'?!invSt(k,c).done:S.flt==='amt'?tot(c).sales:S.flt==='net'?tot(c).net:true)));
  const T=all.map(tot),sales=T.reduce((t,x)=>t+x.sales,0),net=T.reduce((t,x)=>t+x.net,0);
  return `<h2>${ymLab(S.ym)} ${L.t}</h2>
  <div class="tools"><input type="search" id="q" placeholder="会社名・現場名でさがす" value="${esc(S.q)}" aria-label="検索">
@@ -285,10 +287,21 @@ function listView(k){
  ${S.flt==='amt'||S.flt==='net'?`<p class="note">${L[S.flt]}がある会社だけを、${L[S.flt]}（相殺を引${S.flt==='amt'?'く前':'いたあと'}）で表示しています。会社名を押すと現場ごとの金額が出ます。</p>`:''}<div class="list">${list.map(c=>card(k,c)).join('')||'<p class="note">該当する会社はありません。</p>'}</div>
  ${S.staff?'':'<button class="add" data-act="addco">＋ 会社を追加</button>'}`;
 }
+/* 請求書：現場ごとの印 l.inv（false まだ / true 済み / 'none' 今回請求なし）。まだ現場ごとに付けていない会社は、会社の印をそのまま使う。
+   会社は、今月の金額がある現場（なければ全現場）のうち「今回請求なし」を除いた分がそろったら済み。ボタンは まだ → 済み → 今回請求なし の順に変わる */
+const NOINV='今回請求なし',invF=k=>k==='ar'?'c2':'c1',invV=(k,c,l)=>l.inv==null?!!c[invF(k)]:l.inv,invNext=v=>v==='none'?false:v?'none':true;
+function invSt(k,c){const a=c.lines.filter(l=>n(l.amount)),b=a.length?a:c.lines.filter(l=>l.site),ls=b.filter(l=>invV(k,c,l)!=='none'),on=ls.filter(l=>invV(k,c,l)).length,none=b.length>0&&!ls.length;
+ return{on,all:ls.length,none,done:none||(ls.length?on===ls.length:!!c[invF(k)])}}
+function invBtn(k,c){const L=K[k],s=invSt(k,c);return `<button class="tog${s.none?' none':''}" data-tog="${invF(k)}" aria-pressed="${s.done&&!s.none}">${s.none?NOINV:s.done?'✓ '+L.on:s.on?L.part(s.on,s.all):L.off}</button>`}
+function invLn(k,c,l,i){const v=invV(k,c,l),t=v==='none'?NOINV:v?'✓ '+K[k].on:K[k].off;return `<button class="inv${v==='none'?' none':''}" data-tog="${invF(k)}" data-ti="${i}" aria-pressed="${v===true}" aria-label="${esc(l.site)} ${t}">${t}</button>`}
+function invSet(k,c,i){const f=invF(k),s=invSt(k,c);
+ if(i!=null){const v=c.lines.map(l=>invV(k,c,l));v[i]=invNext(v[i]);c.lines.forEach((l,j)=>{l.inv=v[j]})}
+ else{const v=invNext(s.none?'none':s.done);c.lines.forEach(l=>{l.inv=v===true&&invV(k,c,l)==='none'?'none':v});if(!c.lines.length){c[f]=!c[f];return}}
+ c[f]=invSt(k,c).done}
 function card(k,c){const L=K[k],t=tot(c),act=c.lines.filter(l=>n(l.amount)).length;
  return `<article class="co" data-id="${esc(c.id)}"><div class="h"><span class="nm">${esc(c.name||'（名前なし）')}${c.cat?`<span class="tag">${esc(c.cat==='相殺'?'相殺のみ':c.cat)}</span>`:''}</span>${(c.memo||'').trim()?`<span class="cmemo">${esc(c.memo.trim())}</span>`:''}<span class="amt num">${yen(S.flt==='amt'||(c.cat==='相殺'&&S.flt!=='net')?t.sales:t.net)}</span></div>
  <div class="meta">${[c.terms,k==='ar'?c.bank:'',`現場 ${c.lines.length}件（今月 ${act}件）`].filter(Boolean).map(esc).join(' ・ ')}</div>
- <div class="tg">${k==='ap'?`<button class="tog" data-tog="c1" aria-pressed="${!!c.c1}">${c.c1?'✓ '+L.c1+' '+L.c1on:L.c1+' まだ'}</button>`:''}${k==='ar'?`<button class="tog" data-tog="c2" aria-pressed="${!!c.c2}">${c.c2?'✓ '+L.c2+' '+L.c2on:L.c2+' まだ'}</button>`:''}</div></article>`}
+ <div class="tg">${invBtn(k,c)}</div></article>`}
 
 /* ---------- company editor ---------- */
 function openCo(k,id,mode='view',li,from){S.open={k,id,mode,li,from};$('#sheet').hidden=false;drawSheet();$('#panel').scrollTop=0;document.body.style.overflow='hidden'}
@@ -309,7 +322,7 @@ function drawSheet(){if(S.open&&S.open.k==='rq'){drawRq();return}const {k,id}=S.
   ${nin('adj',c.adj||null,null,'会社単位の相殺','0')}
   <label class="w">メモ<textarea data-f="memo">${esc(c.memo)}</textarea></label>
  </div>
- <div class="tg" style="display:flex;gap:8px;margin-top:12px">${k==='ap'?`<button class="tog" data-tog="c1" aria-pressed="${!!c.c1}">${c.c1?'✓ '+L.c1+' '+L.c1on:L.c1+' まだ'}</button>`:''}${k==='ar'?`<button class="tog" data-tog="c2" aria-pressed="${!!c.c2}">${c.c2?'✓ '+L.c2+' '+L.c2on:L.c2+' まだ'}</button>`:''}</div>
+ <div class="tg" style="display:flex;gap:8px;margin-top:12px">${invBtn(k,c)}</div>
  <div class="tot" id="tot"></div>
  <p class="note">区分を「相殺」にすると、その会社の金額は${L.net}に入りません（Excelの相殺の扱いと同じ）。</p>
  <h3>現場（${c.lines.length}件）</h3>
@@ -339,17 +352,16 @@ function drawView(k,c){const L=K[k],t=tot(c);
  const head=k==='ap'?['現場名',L.contract,'先月出来高','今月出来高','人工','相殺','支払合計','振込金額']:['現場名',L.contract,'先月出来高','今月出来高','人工','今月売上','相殺','振込金額','注文書'];
  const row=(l,i)=>{const net=n(l.amount)-n(l.offset),has=l.amount!=null||l.offset!=null;
   const cells=k==='ap'?[ctr(l),pct(l.prev,l),pct(l.cur,l),nk(l),yy(l.offset),yy(l.amount),has?cm(net):'']:[ctr(l),pct(l.prev,l),pct(l.cur,l),nk(l),yy(l.amount),yy(l.offset),has?cm(net):'',esc(l.order)];
-  return `<tr><td class="nm">${l.site?(k==='ar'?`<button class="sitebtn" data-doc="${i}" aria-label="${esc(l.site)}の注文書・請書を見る"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg><span>${esc(l.site)}</span></button>`:esc(l.site)):''}${l.memo?`<div class="note">${esc(l.memo)}</div>`:''}</td>${cells.map((x,j)=>`<td class="num${j===cells.length-(k==='ar'?2:1)?' em':''}">${x}</td>`).join('')}</tr>`};
+  return `<tr><td class="nm">${l.site?(k==='ar'?`<button class="sitebtn" data-doc="${i}" aria-label="${esc(l.site)}の注文書・請書を見る"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg><span>${esc(l.site)}</span></button>`:esc(l.site)):''}${l.memo?`<div class="note">${esc(l.memo)}</div>`:''}${l.site?invLn(k,c,l,i):''}</td>${cells.map((x,j)=>`<td class="num${j===cells.length-(k==='ar'?2:1)?' em':''}">${x}</td>`).join('')}</tr>`};
  const sumOff=c.lines.reduce((a,l)=>a+n(l.offset),0);
  const foot=k==='ap'?['','','','',cm(sumOff),cm(t.sales),cm(t.sales-sumOff)]:['','','','',cm(t.sales),cm(sumOff),cm(t.sales-sumOff),''];
  const adjRow=n(c.adj)?`<tr><td class="nm">会社単位の相殺</td>${(k==='ap'?['','','','',cm(c.adj),'',cm(-c.adj)]:['','','','','',cm(c.adj),cm(-c.adj),'']).map(x=>`<td class="num">${x}</td>`).join('')}</tr>`:'';
  const others=[...S[k].values()].filter(x=>x.name===c.name).sort((a,b)=>a.ym<b.ym?-1:1);
- const st=(f,on,lab)=>`<button class="tog" data-tog="${f}" aria-pressed="${!!c[f]}">${c[f]?'✓ '+lab+' '+on:lab+' まだ'}</button>`;
  $('#panel').innerHTML=`<div class="ph"><button data-act="close">‹ 一覧</button><span class="t">${esc(c.name||'会社')}</span>${S.staff?(k==='ar'&&c.lines.length?'<button data-act="edit">出来高を入力</button>':'<span></span>'):'<button data-act="edit">編集する</button>'}</div>
  <div class="pb"><div class="vh"><div><p class="note" style="margin:0">${ymLab(c.ym)} ${L.t}</p><h2>${esc(c.name||'（名前なし）')}</h2></div>
  <div class="vm"><textarea data-f="memo" rows="2" placeholder="${S.staff?'メモはありません':'メモを入力'}" aria-label="${esc(c.name||'会社')}のメモ"${S.ro||S.staff?' readonly':''}>${esc(c.memo)}</textarea></div></div>
  <p class="note">${[c.terms,k==='ar'?c.bank:'',c.cat==='相殺'?'相殺のみ（'+L.net+'に含めない）':c.cat].filter(Boolean).map(esc).join(' ・ ')||'締め・支払条件は未入力'}</p>
- <div style="display:flex;gap:8px;margin:10px 0">${k==='ap'?st('c1',L.c1on,L.c1):''}${k==='ar'?st('c2',L.c2on,L.c2):''}</div>
+ <div style="display:flex;gap:8px;margin:10px 0">${invBtn(k,c)}</div>
  <div class="tot"><div><span>${L.amt}</span><b class="num">${yen(t.sales)}</b></div><div><span>相殺</span><b class="num">${yen(t.off)}</b></div><div><span>${L.net}</span><b class="num">${yen(t.net)}</b></div></div>
  ${c.lines.length?`<div class="scroll"><table class="ann led"><thead><tr>${head.map((h,j)=>`<th class="${j?'':'nm'}">${h}</th>`).join('')}</tr></thead>
  <tbody>${c.lines.map(row).join('')}${adjRow}</tbody><tfoot><tr><td class="nm">計</td>${foot.map((x,j)=>`<td class="num">${x}</td>`).join('')}</tr></tfoot></table></div>
@@ -583,7 +595,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  if(S.staff&&(b.dataset.tog||b.dataset.cell)){toast('変更できるのは管理者だけです');return}
  if(b.dataset.cell){editCell(b);return}
  if(b.dataset.tog){const k=S.open&&S.open.k!=='ord'?S.open.k:S.tab;const id=S.open&&S.open.k!=='ord'?S.open.id:b.closest('.co').dataset.id;const c=S[k].get(id);if(!c)return;
-  c[b.dataset.tog]=!c[b.dataset.tog];saveCo(k,c,0);if(S.open){const y=$('#panel').scrollTop;drawSheet();$('#panel').scrollTop=y}else render();return}
+  invSet(k,c,b.dataset.ti==null?null:+b.dataset.ti);saveCo(k,c,0);if(S.open){const y=$('#panel').scrollTop,x=($('#panel .scroll')||{}).scrollLeft||0;drawSheet();$('#panel').scrollTop=y;if($('#panel .scroll'))$('#panel .scroll').scrollLeft=x}else render();return}
  if(b.dataset.ord!=null){openOrd(+b.dataset.ord);return}
  if(b.dataset.pv!=null&&S.open){const l=curCo().lines[S.open.li],d=l&&l.docs&&l.docs[b.dataset.pv];if(d)openPv(d);return}
  if(b.dataset.rd!=null&&S.open){readSaved(b.dataset.rd);return}
@@ -619,7 +631,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,art
  else if(a==='addord'){S.ord=S.ord||{rows:[]};S.ord.rows.unshift({gen:'',sub:'',prop:'',work:'',note:'',term:'',amount:null});save('ord/list',S.ord,0);openOrd(0)}
  else if(a==='delord'){if(await ask('この受注を削除しますか？','削除する')){S.ord.rows.splice(S.open.i,1);save('ord/list',S.ord,0);closeSheet()}}
 });
-const blank=()=>({site:'',contract:'',unit:'万',prev:null,cur:null,unit2:'',ninku:null,amount:null,offset:null,order:'',memo:''});
+const blank=()=>({site:'',contract:'',unit:'万',prev:null,cur:null,unit2:'',ninku:null,amount:null,offset:null,order:'',memo:'',inv:false});
 document.addEventListener('input',e=>{const el=e.target;
  if(el.id==='q'){if(e.isComposing)return;S.q=el.value;const pos=el.selectionStart;render();const q=$('#q');q.focus();try{q.setSelectionRange(pos,pos)}catch(_){}return}
  if(el.dataset.o&&S.open&&S.open.k==='ord'){const r=S.ord.rows[S.open.i];r[el.dataset.o]=el.dataset.o==='amount'?pnum(el.value):el.value;save('ord/list',S.ord);return}
@@ -650,7 +662,7 @@ async function importSeed(){if(S.ar.size||S.ap.size){toast('すでにデータ�
 async function newMonth(){const ny=nextYm(S.ym);if(months().includes(ny)){S.ym=ny;render();return}
  if(!await ask(`${ymLab(S.ym)}の会社と現場をコピーして${ymLab(ny)}を作りますか？`,'作る'))return;
  for(const k of ['ar','ap'])for(const c of cos(k)){const id=c.id.startsWith(S.ym)?ny+c.id.slice(7):uid(ny+'-'+k);
-  const d={...clone(c),id,ym:ny,c1:false,c2:false,adj:0,lines:c.lines.filter(l=>!(n(l.cur!=null?l.cur:l.prev)>=100)).map(l=>({...l,prev:l.cur!=null?l.cur:l.prev,cur:null,ninku:null,amount:null,offset:null}))};
+  const d={...clone(c),id,ym:ny,c1:false,c2:false,adj:0,lines:c.lines.filter(l=>!(n(l.cur!=null?l.cur:l.prev)>=100)).map(l=>({...l,prev:l.cur!=null?l.cur:l.prev,cur:null,ninku:null,amount:null,offset:null,inv:false}))};
   S[k].set(id,d);saveCo(k,d,0)}
  S.ym=ny;render();toast(`${ymLab(ny)}を作りました`)}
 function apply(k,snap){
